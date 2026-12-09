@@ -14,6 +14,7 @@ interface SavedData {
    ------------------------------------------------------------------ */
 
 var KEY = 'zetamac-tracker:v1';
+const SYNC_KEY = KEY + ':guest-sync';
 
 var DEFAULT_SETTINGS = {
   defaults: {
@@ -89,11 +90,25 @@ async function saveScores(target: ScoreAccount, rounds: TestRecord[]) {
   await Promise.all(rounds.map(round => target.save(round)));
 }
 
+function updateGuestSync<T>(update: (claims: Map<string, string | null>) => T) {
+  function apply() {
+    const claims = new Map<string, string | null>(JSON.parse(window.localStorage.getItem(SYNC_KEY) || '[]'));
+    const result = update(claims);
+    window.localStorage.setItem(SYNC_KEY, JSON.stringify([...claims]));
+    return result;
+  }
+
+  // Serialize claims across tabs before any round is sent to an account.
+  return window.navigator.locks.request(SYNC_KEY, apply);
+}
+
 function saveGuestRound(test: TestRecord) {
   const data = read();
   data.tests.push(test);
   data.tests = applyLimit(data.tests, Number(data.settings.historyLimit) || 0);
-  return write();
+  const saved = write();
+  if (saved && account) window.dispatchEvent(new Event('guest-score-saved'));
+  return saved;
 }
 
 /* another tab wrote to the store: drop the in-memory copy so this tab never
@@ -288,10 +303,22 @@ var Store = {
     window.dispatchEvent(new Event('score-history'));
   },
 
-  copyGuestScores: async function () {
-    if (!account) return;
-    const existing = new Set(accountTests.map(test => test.id));
-    await saveScores(account, read().tests.filter(test => !existing.has(test.id)));
+  syncGuestScores: async function (target: ScoreAccount) {
+    if (!read().tests.length) return;
+    const rounds = await updateGuestSync(claims => {
+      if (account !== target) return [];
+      const existing = new Set(accountTests.map(test => test.id));
+      return read().tests.filter(test => {
+        if (!isSyncRecord(test) || (claims.has(test.id) && claims.get(test.id) !== target.uid)) return false;
+        claims.set(test.id, existing.has(test.id) ? null : target.uid);
+        return !existing.has(test.id);
+      });
+    });
+    if (account !== target) return;
+    await Promise.all(rounds.map(async test => {
+      await target.save(test);
+      await updateGuestSync(claims => claims.set(test.id, null));
+    }));
   },
 
   addTest: function (test: TestRecord, target = account) {

@@ -4,16 +4,20 @@ import type { connectFirebase, ScoreAccount } from './firebase-client';
 import { store } from './store';
 
 const options: Record<string, string> = config;
+const [account, setAccount] = createSignal<ScoreAccount | null>(null);
+export { account as scoreAccount };
 
 export function ScoreSync() {
-  const [account, setAccount] = createSignal<ScoreAccount | null>(null);
   const [status, setStatus] = createSignal('Connecting to score sync…');
   const [error, setError] = createSignal('');
   const [ready, setReady] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   let client: ReturnType<typeof connectFirebase> | undefined;
   let unsubscribe: (() => void) | undefined;
+  let syncGuestScores: (() => void) | undefined;
   let disposed = false;
+
+  const guestScoreSaved = () => syncGuestScores?.();
 
   function reportError(error: Error) {
     setError(error.message);
@@ -36,21 +40,31 @@ export function ScoreSync() {
       setStatus('Score sync has not been configured.');
       return;
     }
+    window.addEventListener('guest-score-saved', guestScoreSaved);
     try {
       const { connectFirebase } = await import('./firebase-client.js');
       if (disposed) return;
       client = connectFirebase(options, next => {
         unsubscribe?.();
+        syncGuestScores = undefined;
         setAccount(next);
         store.setScoreAccount(next);
         setReady(true);
         setError('');
-        setStatus(next ? 'Loading account history…' : 'Scores are saved in this browser.');
+        setStatus(next ? 'Loading account history…' : 'Sign in to sync this browser’s scores across devices.');
         unsubscribe = next?.listen((records, fromCache, pending) => {
           if (store.scoreAccount() !== next) return;
           store.setAccountTests(records);
           setStatus(pending ? 'Scores waiting to sync…'
             : fromCache ? 'Showing cached scores while connecting…' : 'Scores synced.');
+          if (!fromCache && !pending && !syncGuestScores) {
+            syncGuestScores = () => {
+              void store.syncGuestScores(next).catch(error => {
+                if (store.scoreAccount() === next) reportError(error);
+              });
+            };
+            syncGuestScores();
+          }
         }, reportError);
       }, reportError);
     } catch (error) {
@@ -61,8 +75,10 @@ export function ScoreSync() {
 
   onCleanup(() => {
     disposed = true;
+    window.removeEventListener('guest-score-saved', guestScoreSaved);
     client?.stop();
     unsubscribe?.();
+    setAccount(null);
     store.setScoreAccount(null);
   });
 
@@ -81,12 +97,6 @@ export function ScoreSync() {
           }>
             <button class="btn" type="button" disabled={busy()} onClick={() => act(() => client!.signOut())}>
               Sign out
-            </button>
-            <button class="btn" type="button" disabled={busy()} onClick={() => act(async () => {
-              await store.copyGuestScores();
-              if (account()) setStatus('Browser scores copied to your account.');
-            })}>
-              Copy browser scores to account
             </button>
           </Show>
         </div>

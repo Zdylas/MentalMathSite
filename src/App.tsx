@@ -4,9 +4,11 @@ import { Setup } from './setup';
 import { Game } from './game';
 import { Stats } from './stats-view';
 import { Settings } from './settings';
+import { scoreAccount } from './score-sync';
 
 export function App() {
   onMount(() => onCleanup(ui.init()));
+  const email = () => scoreAccount()?.email;
   return (
     <>
       <div id="app">
@@ -15,16 +17,16 @@ export function App() {
           <nav class="topnav-links">
             <a href="#/" data-nav="setup" classList={{ "is-active": view() === "setup" }}>Test</a>
             <a href="#/stats" data-nav="stats" classList={{ "is-active": view() === "stats" }}>Stats</a>
-            <a href="#/settings" data-nav="settings" classList={{ "is-active": view() === "settings" }}>Settings</a>
-            <button
-              type="button"
-              class="nav-help"
-              id="btn-shortcuts"
-              aria-label="Keyboard shortcuts"
-              title="Keyboard shortcuts (?)"
+            <a
+              href="#/settings"
+              data-nav="settings"
+              classList={{ "is-active": view() === "settings", "nav-profile": !!email() }}
+              aria-label="Profile settings"
+              aria-current={view() === "settings" ? "page" : undefined}
+              title={email() || "Profile settings"}
             >
-              ?
-            </button>
+              {email()?.charAt(0).toUpperCase() || 'Profile'}
+            </a>
           </nav>
         </header>
 

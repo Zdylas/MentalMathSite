@@ -185,7 +185,7 @@ card with how many rounds reached it, a ✓ beside those rounds in the history, 
 | `Tab` | restart the round in progress (the unfinished round is discarded) |
 | `Esc` | leave the round (discarded) · back to the start screen after a round · close the help window |
 | `T` / `S` / `,` | Test / Stats / Settings |
-| `?` | list the shortcuts (the **?** button in the header does the same) |
+| `?` | list the shortcuts |
 
 Letters only work when you are not typing in a field and never during a round; a
 pressed digit also pulls focus back to the answer box if it slipped away. Hints are shown
@@ -198,8 +198,9 @@ under the card, and all shortcuts can be switched off in Settings → Gameplay.
 Preferences and guest history live in this browser under the localStorage key
 `zetamac-tracker:v1`. Use **Export JSON** to back up the current history.
 
-Sign in under **Settings → Score sync** to see your account history. Use **Copy browser
-scores to account** to upload existing guest rounds. While signed in, JSON imports
+Open **Profile** to sign in under **Score sync**. Existing browser rounds sync
+automatically when your account history loads. Sign in with the same Google account
+on another device to see those rounds and any new ones. While signed in, JSON imports
 merge rounds into the account and **Clear history** deletes account rounds across devices.
 The history limit controls how many synced rounds are shown. Browsers cache account
 scores and queue writes in IndexedDB for offline use.

@@ -1230,7 +1230,6 @@ function init() {
   const listeners = new AbortController();
   const { signal } = listeners;
   document.addEventListener('keydown', onShortcut, { signal });
-  el('btn-shortcuts').addEventListener('click', openShortcuts);
   el('shortcuts-close').addEventListener('click', closeShortcuts);
   el('shortcuts-modal').addEventListener('click', function (evt) {
     if (evt.target === el('shortcuts-modal')) closeShortcuts();

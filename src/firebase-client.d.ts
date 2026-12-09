@@ -1,6 +1,7 @@
 import type { TestRecord } from './types';
 
 export interface ScoreAccount {
+  uid: string;
   email: string | null;
   listen(update: (records: unknown[], fromCache: boolean, pending: boolean) => void,
     error: (error: Error) => void): () => void;

@@ -22,6 +22,7 @@ export function connectFirebase(config, accountChanged, reportError) {
     }
     const scores = collection(db, 'arithmeticScoreSync', user.uid, 'rounds');
     accountChanged({
+      uid: user.uid,
       email: user.email,
       // shortcut: listen to all rounds for full-history stats and export, paginate when histories outgrow a single listener.
       listen: (update, error) => onSnapshot(scores, { includeMetadataChanges: true }, snapshot => {
