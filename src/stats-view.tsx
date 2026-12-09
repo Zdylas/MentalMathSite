@@ -40,16 +40,6 @@ export function Stats() {
               <option value="avgMs">Avg time / problem</option>
             </select>
           </div>
-          <div class="ctl">
-            <label>Operations</label>
-            <div class="chips" id="f-ops">
-              <button class="chip is-active" data-op="all">All</button>
-              <button class="chip" data-op="add">+</button>
-              <button class="chip" data-op="sub">−</button>
-              <button class="chip" data-op="mul">×</button>
-              <button class="chip" data-op="div">÷</button>
-            </div>
-          </div>
         </div>
 
         <section class="card">

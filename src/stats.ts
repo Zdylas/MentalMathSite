@@ -1,9 +1,8 @@
-import type { Metric, Operation, TestRecord } from './types';
+import type { Metric, TestRecord } from './types';
 
-export interface Filters {
+interface Filters {
   duration?: string;
   range?: string;
-  op?: Operation | 'all';
 }
 
 /* ------------------------------------------------------------------
@@ -43,12 +42,10 @@ function filterTests(tests: TestRecord[], filters: Filters = {}) {
   var now = Date.now();
   var limit = rangeMs(filters.range);
   var duration = filters.duration;
-  var op = filters.op || 'all';
   return tests
     .filter(function (t) {
       if (duration && duration !== 'all' && t.duration !== Number(duration)) return false;
       if (now - t.ts > limit) return false;
-      if (op !== 'all' && !(t.ops && t.ops[op])) return false;
       return true;
     })
     .sort(function (a, b) {

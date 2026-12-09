@@ -92,7 +92,7 @@ zero — the stats page distinguishes "no data" from "zero" everywhere.
 
 ## The stats page
 
-Performance, distribution and history follow the session length, chart range and operation filters.
+Performance, distribution and history follow the session length and chart range filters.
 
 - **Performance over time** — one dot per round, a smoothed trend line and a 10-round
   average. The trend window is configurable. Switch the metric to score, questions/min,

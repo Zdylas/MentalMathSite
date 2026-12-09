@@ -5,7 +5,6 @@ import { engine } from './engine';
 import { stats } from './stats';
 import { store } from './store';
 import type { Settings } from './store';
-import type { Filters } from './stats';
 import type { ColorSlot, GameOptions, Metric, Operation, Operations, RangeKey, Ranges, RoundResult, TestRecord } from './types';
 
 type View = 'setup' | 'game' | 'stats' | 'settings';
@@ -653,7 +652,6 @@ function readFilters() {
     duration: field('f-duration').value,
     range: field('f-range').value,
     metric: field('f-metric').value as Metric,
-    op: (qs('#f-ops .chip.is-active')?.dataset.op || 'all') as Operation | 'all',
   };
 }
 
@@ -1194,15 +1192,6 @@ function init() {
   /* stats controls */
   ['f-duration', 'f-range', 'f-metric'].forEach(function (id) {
     el(id).addEventListener('change', renderStats);
-  });
-  qsa('#f-ops .chip').forEach(function (chip) {
-    chip.addEventListener('click', function () {
-      qsa('#f-ops .chip').forEach(function (c) {
-        c.classList.remove('is-active');
-      });
-      chip.classList.add('is-active');
-      renderStats();
-    });
   });
 
   el('f-history-limit').addEventListener('change', function () {

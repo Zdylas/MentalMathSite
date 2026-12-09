@@ -253,7 +253,6 @@ input:focus {
   gap: 6px;
 }
 
-.chip,
 .toggle-chip {
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
@@ -267,17 +266,9 @@ input:focus {
   user-select: none;
 }
 
-.chip:hover,
 .toggle-chip:hover {
   color: var(--text-main);
   border-color: var(--accent);
-}
-
-.chip.is-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent, var(--bg-card));
-  font-weight: 600;
 }
 
 .toggle-chip {
