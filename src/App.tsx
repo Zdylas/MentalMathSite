@@ -1,0 +1,78 @@
+import { onCleanup, onMount } from 'solid-js';
+import { ui, view } from './ui';
+import { Setup } from './setup';
+import { Game } from './game';
+import { Stats } from './stats-view';
+import { Settings } from './settings';
+
+export function App() {
+  onMount(() => onCleanup(ui.init()));
+  return (
+    <>
+      <div id="app">
+        <header class="topnav" id="topnav">
+          <a class="brand" href="#/">Arithmetic<span>Game</span></a>
+          <nav class="topnav-links">
+            <a href="#/" data-nav="setup" classList={{ "is-active": view() === "setup" }}>Test</a>
+            <a href="#/stats" data-nav="stats" classList={{ "is-active": view() === "stats" }}>Stats</a>
+            <a href="#/settings" data-nav="settings" classList={{ "is-active": view() === "settings" }}>Settings</a>
+            <button
+              type="button"
+              class="nav-help"
+              id="btn-shortcuts"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+            >
+              ?
+            </button>
+          </nav>
+        </header>
+
+        <Setup />
+
+        <Game />
+
+        <Stats />
+
+        <Settings />
+      </div>
+
+      <div class="tooltip" id="chart-tooltip" hidden></div>
+
+      <div class="modal-backdrop" id="confirm-modal" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+          <h3 id="confirm-title">Are you sure?</h3>
+          <p id="confirm-text"></p>
+          <div class="modal-actions">
+            <button class="btn" id="confirm-cancel" type="button">Cancel</button>
+            <button class="btn danger" id="confirm-ok" type="button">Confirm</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-backdrop" id="shortcuts-modal" hidden>
+        <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+          <h3 id="shortcuts-title">Keyboard shortcuts</h3>
+          <table class="table keys">
+            <tbody>
+              <tr><td><kbd>Enter</kbd></td><td>Start a round, or play again after one</td></tr>
+              <tr><td><kbd>Tab</kbd></td><td>Restart the round you are playing (it is not saved)</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Leave the round (not saved) · back to the start screen after a round · close this window</td></tr>
+              <tr><td><kbd>T</kbd></td><td>Test (the start screen)</td></tr>
+              <tr><td><kbd>S</kbd></td><td>Stats</td></tr>
+              <tr><td><kbd>,</kbd></td><td>Settings</td></tr>
+              <tr><td><kbd>?</kbd></td><td>This list</td></tr>
+            </tbody>
+          </table>
+          <p>
+            The letter shortcuts only work when you are not typing in a field, and never during a
+            round. Turn every shortcut off in Settings → Gameplay.
+          </p>
+          <div class="modal-actions">
+            <button class="btn" id="shortcuts-close" type="button">Close</button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

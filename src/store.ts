@@ -1,0 +1,333 @@
+import type { TestRecord } from './types';
+
+export type Settings = typeof DEFAULT_SETTINGS & { targets: Record<number, number> };
+type SettingsPatch = { [Key in keyof Settings]?: Partial<Settings[Key]> };
+interface SavedData {
+  version: number;
+  tests: TestRecord[];
+  settings: Settings;
+}
+
+/* ------------------------------------------------------------------
+   store.ts - local persistence.
+   Everything lives in localStorage under one key. No server, no account.
+   ------------------------------------------------------------------ */
+
+var KEY = 'zetamac-tracker:v1';
+
+var DEFAULT_SETTINGS = {
+  defaults: {
+    duration: 120,
+    ops: { add: true, sub: true, mul: true, div: true },
+    ranges: {
+      add_left_min: 2,
+      add_left_max: 100,
+      add_right_min: 2,
+      add_right_max: 100,
+      mul_left_min: 2,
+      mul_left_max: 12,
+      mul_right_min: 2,
+      mul_right_max: 100,
+    },
+  },
+  theme: 'dark',
+  accent: 'yellow',
+  colors: { accent: '', trend: '', avg: '', dot: '' },
+  trendWindow: 5,
+  fontSize: 16,
+  compact: false,
+  animations: true,
+  sound: false,
+  liveStats: false,
+  wakeLock: true,
+  chartRange: '7d',
+  metric: 'score',
+  heatmap: 'problems',
+  decimals: false,
+  historyLimit: 500,
+  font: 'default',
+  shortcuts: true,
+  /* target score per round length (seconds -> score); 0 = no target */
+  targets: { 30: 0, 60: 0, 120: 0, 300: 0, 600: 0 },
+};
+
+function clone<T>(o: T): T {
+  return JSON.parse(JSON.stringify(o));
+}
+
+function defaults(): Settings {
+  return clone(DEFAULT_SETTINGS);
+}
+
+let cache: SavedData | null = null;
+
+/* another tab wrote to the store: drop the in-memory copy so this tab never
+   saves over that tab's rounds with a stale snapshot */
+window.addEventListener('storage', function (evt) {
+  if (evt.key === KEY || evt.key === null) cache = null;
+});
+
+function read() {
+  if (cache) return cache;
+  var raw = null;
+  try {
+    raw = window.localStorage.getItem(KEY);
+  } catch (e) {
+    raw = null;
+  }
+  const data: SavedData = { version: 1, tests: [], settings: defaults() };
+  if (raw) {
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.tests)) data.tests = parsed.tests;
+        if (parsed.settings && typeof parsed.settings === 'object') {
+          data.settings = mergeSettings(defaults(), parsed.settings);
+        }
+      }
+    } catch (e) {
+      /* corrupted store: start clean rather than crash */
+    }
+  }
+  cache = data;
+  return cache;
+}
+
+function mergeSettings<T extends object>(base: T, patch: object): T {
+  const out = { ...clone(base) } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(patch || {})) {
+    if (key === '__proto__' || key === 'prototype' || key === 'constructor') continue;
+    const previous = out[key];
+    out[key] = value && typeof value === 'object' && !Array.isArray(value)
+      ? mergeSettings(previous && typeof previous === 'object' ? previous : {}, value)
+      : value;
+  }
+  return out as T;
+}
+
+function write() {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(cache));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && isFinite(v);
+}
+
+function firstNumber(obj: Record<string, unknown>, keys: string[]) {
+  for (var i = 0; i < keys.length; i++) {
+    var v = Number(obj[keys[i]]);
+    if (isFinite(v)) return v;
+  }
+  return NaN;
+}
+
+/* ------------------------------------------------------------------
+   Converts one entry of a foreign score log into the native record.
+   Understands the compact key format used by zetamac log exporters:
+
+       "1111|2,100,2,100|2,12,2,100|120"
+        ops |  add ranges   |  mul ranges    | duration
+
+   op flags are add, sub, mul, div - "1" means enabled.
+   ------------------------------------------------------------------ */
+function convertScore(value: unknown): TestRecord | null {
+  if (!value || typeof value !== 'object') return null;
+  const entry = value as Record<string, unknown>;
+
+  var ts = firstNumber(entry, ['t', 'timestamp', 'time', 'date']);
+  var score = firstNumber(entry, ['s', 'score', 'points', 'result']);
+  if (!isFiniteNumber(ts) || !isFiniteNumber(score)) return null;
+
+  var duration = firstNumber(entry, ['d', 'duration', 'seconds', 'len']);
+  if (!isFiniteNumber(duration) || duration <= 0) duration = 120;
+
+  var ops = { add: true, sub: true, mul: true, div: true };
+  var ranges = {
+    add_left_min: 2,
+    add_left_max: 100,
+    add_right_min: 2,
+    add_right_max: 100,
+    mul_left_min: 2,
+    mul_left_max: 12,
+    mul_right_min: 2,
+    mul_right_max: 100,
+  };
+
+  var key = entry.k != null ? entry.k : entry.key != null ? entry.key : entry.settings;
+  if (typeof key === 'string') {
+    var parts = key.split('|');
+    if (parts[0] && /^[01]{4}$/.test(parts[0])) {
+      ops = {
+        add: parts[0][0] === '1',
+        sub: parts[0][1] === '1',
+        mul: parts[0][2] === '1',
+        div: parts[0][3] === '1',
+      };
+    }
+    var add = parts[1] ? parts[1].split(',').map(Number) : null;
+    if (add && add.length === 4 && add.every(isFiniteNumber)) {
+      ranges.add_left_min = add[0];
+      ranges.add_left_max = add[1];
+      ranges.add_right_min = add[2];
+      ranges.add_right_max = add[3];
+    }
+    var mul = parts[2] ? parts[2].split(',').map(Number) : null;
+    if (mul && mul.length === 4 && mul.every(isFiniteNumber)) {
+      ranges.mul_left_min = mul[0];
+      ranges.mul_left_max = mul[1];
+      ranges.mul_right_min = mul[2];
+      ranges.mul_right_max = mul[3];
+    }
+  }
+
+  return {
+    id: 'import-' + ts.toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+    ts: ts,
+    duration: duration,
+    score: score,
+    solved: score,
+    ops: ops,
+    ranges: ranges,
+    /* a score log carries no keystroke data - these stay null so the
+       stats page can tell "no data" apart from "zero" */
+    keystrokes: null,
+    errors: null,
+    accuracy: null,
+    qpm: score / (duration / 60),
+    totalTimeMs: null,
+    avgMs: null,
+    consistency: null,
+    problems: [],
+    imported: true,
+  };
+}
+
+function applyLimit(tests: TestRecord[], limit: number) {
+  if (limit > 0 && tests.length > limit) return tests.slice(tests.length - limit);
+  return tests;
+}
+
+var Store = {
+  KEY: KEY,
+
+  defaults: defaults,
+
+  settings: function () {
+    return clone(read().settings);
+  },
+
+  updateSettings: function (patch: SettingsPatch) {
+    var data = read();
+    data.settings = mergeSettings(data.settings, patch);
+    write();
+    return clone(data.settings);
+  },
+
+  resetSettings: function () {
+    var data = read();
+    data.settings = defaults();
+    write();
+    return clone(data.settings);
+  },
+
+  tests: function () {
+    return read().tests.slice();
+  },
+
+  addTest: function (test: TestRecord) {
+    var data = read();
+    data.tests.push(test);
+    data.tests = applyLimit(data.tests, Number(data.settings.historyLimit) || 0);
+    write();
+    return test;
+  },
+
+  clearTests: function () {
+    var data = read();
+    data.tests = [];
+    write();
+  },
+
+  exportData: function () {
+    return JSON.stringify(read(), null, 2);
+  },
+
+  /**
+   * importData(text) -> {format, added, skipped, total}
+   *
+   * Two formats are understood:
+   *   backup - this app's own export ({tests: [...], settings: {...}}) -> replaces
+   *   scores - a foreign score log ({scores: [{t,s,d,k}]} or a bare array) -> merges
+   */
+  importData: function (text: string) {
+    var parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('Not a valid JSON file.');
+    }
+    var data = read();
+
+    if (Array.isArray(parsed.tests)) {
+      data.tests = parsed.tests;
+      if (parsed.settings) data.settings = mergeSettings(defaults(), parsed.settings);
+      data.tests = applyLimit(data.tests, Number(data.settings.historyLimit) || 0);
+      write();
+      return { format: 'backup', added: data.tests.length, skipped: 0, total: data.tests.length };
+    }
+
+    const list: unknown[] | null = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed.scores)
+        ? parsed.scores
+        : Array.isArray(parsed.results)
+          ? parsed.results
+          : Array.isArray(parsed.history)
+            ? parsed.history
+            : null;
+
+    if (list) {
+      var records = list.map(convertScore).filter(record => record !== null);
+      if (!records.length) throw new Error('No readable scores in that file.');
+      const seen: Record<string, boolean> = {};
+      data.tests.forEach(function (t) {
+        seen[t.ts + '|' + t.score + '|' + t.duration] = true;
+      });
+      var added = 0;
+      records.forEach(function (r) {
+        var id = r.ts + '|' + r.score + '|' + r.duration;
+        if (seen[id]) return;
+        seen[id] = true;
+        data.tests.push(r);
+        added++;
+      });
+      data.tests.sort(function (a, b) {
+        return a.ts - b.ts;
+      });
+      data.tests = applyLimit(data.tests, Number(data.settings.historyLimit) || 0);
+      write();
+      return {
+        format: 'scores',
+        added: added,
+        skipped: records.length - added,
+        total: data.tests.length,
+      };
+    }
+
+    throw new Error('Unrecognised file format.');
+  },
+
+  usageBytes: function () {
+    try {
+      var raw = window.localStorage.getItem(KEY) || '';
+      return new Blob([raw]).size;
+    } catch (e) {
+      return 0;
+    }
+  },
+};
+
+export const store = Store;
