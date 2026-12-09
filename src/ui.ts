@@ -422,6 +422,7 @@ function releaseWakeLock() {
 
 function startGame(options: GameOptions) {
   const settings = store.settings();
+  const account = store.scoreAccount();
   abandonGame();
   state.options = options;
 
@@ -454,7 +455,7 @@ function startGame(options: GameOptions) {
       setRound('timeLeft', Math.max(0, seconds));
     },
     onFinish(result) {
-      finishGame(result, options);
+      finishGame(result, options, account);
     },
   });
   state.game.start();
@@ -523,10 +524,11 @@ function buildRecord(result: RoundResult, options: GameOptions) {
   return record;
 }
 
-function finishGame(result: RoundResult, options: GameOptions) {
+function finishGame(result: RoundResult, options: GameOptions, account: ReturnType<typeof store.scoreAccount>) {
   releaseWakeLock();
   const record = buildRecord(result, options);
-  store.addTest(record);
+  const game = state.game;
+  const saving = store.addTest(record, account);
 
   const goal = stats.targetFor(store.settings().targets, record.duration);
   const goalText = !goal
@@ -535,9 +537,18 @@ function finishGame(result: RoundResult, options: GameOptions) {
       ? ' · target ' + goal + ' reached ✓'
       : ' · ' + (goal - record.score) + ' short of the ' + goal + ' target';
   batch(() => {
-    setRound('resultNote', 'Saved · score ' + record.score + ' in ' + record.duration + 's' + goalText);
+    const status = saving instanceof Promise ? 'Waiting to sync'
+      : saving ? 'Saved in this browser' : 'Could not save in this browser';
+    setRound('resultNote', status + ' · score ' + record.score + ' in ' + record.duration + 's' + goalText);
     setRound('finished', true);
   });
+  if (saving instanceof Promise) {
+    saving.then(() => {
+      if (state.game === game) setRound('resultNote', round.resultNote.replace('Waiting to sync', 'Saved'));
+    }, error => {
+      if (state.game === game) setRound('resultNote', 'Score sync failed · ' + error.message);
+    });
+  }
   renderSetup();
   updateHints();
 }
@@ -912,8 +923,9 @@ function renderSettings() {
   field('s-history').value = String(s.historyLimit);
 
   var kb = (store.usageBytes() / 1024).toFixed(1);
-  el('storage-note').textContent =
-    'Storage used: ' + kb + ' KB · ' + store.tests().length + ' tests stored';
+  el('storage-note').textContent = store.scoreAccount()
+    ? store.tests().length + ' account rounds shown'
+    : 'Storage used: ' + kb + ' KB · ' + store.tests().length + ' tests stored';
 }
 
 function saveDefaults() {
@@ -1123,7 +1135,8 @@ function bindSettings() {
     setTimeout(function () {
       URL.revokeObjectURL(url);
     }, 1000);
-    el('data-note').textContent = 'Exported ' + store.tests().length + ' tests.';
+    el('data-note').textContent = store.scoreAccount()
+      ? 'Exported account history.' : 'Exported ' + store.tests().length + ' tests.';
   });
 
   el('btn-import').addEventListener('click', function () {
@@ -1135,9 +1148,12 @@ function bindSettings() {
     const file = input.files?.[0];
     if (!file) return;
     var reader = new FileReader();
-    reader.onload = function () {
+    const account = store.scoreAccount();
+    reader.onload = async function () {
       try {
-        var res = store.importData(String(reader.result));
+        if (account !== store.scoreAccount()) throw new Error('The signed-in account changed.');
+        var res = await store.importData(String(reader.result));
+        if (account !== store.scoreAccount()) return;
         var msg;
         if (res.format === 'backup') {
           msg = 'Restored ' + res.total + ' tests from your backup.';
@@ -1157,15 +1173,22 @@ function bindSettings() {
   });
 
   el('btn-clear').addEventListener('click', function () {
+    const account = store.scoreAccount();
     askConfirm(
       'Delete all recorded tests?',
-      'Every round stored in this browser will be removed. This cannot be undone.',
+      account ? 'Every round in your account will be deleted from all devices.'
+        : 'Every round stored in this browser will be removed. This cannot be undone.',
       'Delete everything',
-    ).then(function (confirmed) {
-      if (!confirmed) return;
-      store.clearTests();
-      el('data-note').textContent = 'History cleared.';
-      renderSettings();
+    ).then(async function (confirmed) {
+      if (!confirmed || account !== store.scoreAccount()) return;
+      try {
+        await store.clearTests();
+        if (account !== store.scoreAccount()) return;
+        el('data-note').textContent = 'History cleared.';
+        renderSettings();
+      } catch (error) {
+        el('data-note').textContent = 'Could not clear history. ' + (error instanceof Error ? error.message : error);
+      }
     });
   });
 
@@ -1259,6 +1282,11 @@ function init() {
   bindSettings();
 
   window.addEventListener('hashchange', route, { signal });
+  window.addEventListener('score-history', () => {
+    renderSetup();
+    if (view() === 'stats') renderStats();
+    if (view() === 'settings') renderSettings();
+  }, { signal });
   let resizeTimer: number | undefined;
   window.addEventListener('resize', function () {
     if (!el('view-stats').hidden) {

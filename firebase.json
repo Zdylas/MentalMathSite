@@ -1,0 +1,20 @@
+{
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "MentalMathSite",
+        "supportEmail": "mentalarithmetic@googlegroups.com",
+        "authorizedRedirectUris": [
+          "https://mentalmath-f6516.firebaseapp.com/__/auth/handler",
+          "https://zdylas.github.io",
+          "http://localhost"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "location": "australia-southeast1",
+    "rules": "firestore.rules"
+  }
+}

@@ -1,4 +1,5 @@
 import { view } from './ui';
+import { ScoreSync } from './score-sync';
 
 export function Settings() {
   return (
@@ -6,7 +7,7 @@ export function Settings() {
       <div class="page">
         <header class="page-head">
           <h1>Settings</h1>
-          <p class="page-sub">Saved in this browser</p>
+          <p class="page-sub">Preferences are saved in this browser</p>
         </header>
 
         <section class="card">
@@ -267,6 +268,8 @@ export function Settings() {
             </div>
           </div>
         </section>
+
+        <ScoreSync />
 
         <section class="card">
           <div class="card-head"><h2>Data</h2></div>

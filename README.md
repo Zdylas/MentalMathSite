@@ -5,7 +5,7 @@ zetamac's exact mechanics, plus the part zetamac never had: a local history of e
 round, monkeytype-style charts, a settings page, and an importer for score logs you
 already have.
 
-Gameplay, settings, and results stay in the browser. The site uses a static frontend with no account or data API.
+The static site runs on GitHub Pages. Google sign-in enables optional private score sync with Firebase.
 
 ---
 
@@ -195,9 +195,32 @@ under the card, and all shortcuts can be switched off in Settings → Gameplay.
 
 ## Your data
 
-Everything lives in this browser under the localStorage key `zetamac-tracker:v1`. No
-account, no server, nothing leaves the machine. Use **Export JSON** for a backup or to move
-your history to another browser; **Import JSON** restores it.
+Preferences and guest history live in this browser under the localStorage key
+`zetamac-tracker:v1`. Use **Export JSON** to back up the current history.
+
+Sign in under **Settings → Score sync** to see your account history. Use **Copy browser
+scores to account** to upload existing guest rounds. While signed in, JSON imports
+merge rounds into the account and **Clear history** deletes account rounds across devices.
+The history limit controls how many synced rounds are shown. Browsers cache account
+scores and queue writes in IndexedDB for offline use.
+
+### Firebase configuration
+
+The registered web app for `mentalmath-f6516` uses `src/firebase-web.json`. If using a named
+Firestore database, include its ID as `databaseId` and set `database` in the
+`firestore` section of `firebase.json`.
+
+`firebase.json` configures Google sign-in for GitHub Pages and local development.
+You can check `zdylas.github.io` and `localhost` under **Authentication → Settings →
+Authorized domains** in the Firebase console.
+
+Deploy the Firestore rules to the existing project before publishing the build.
+If that database already serves another app, merge the score rules into its
+current ruleset before deploying.
+
+```bash
+npx -y firebase-tools@latest deploy --only auth,firestore:rules --project mentalmath-f6516
+```
 
 ---
 
@@ -222,6 +245,7 @@ tests/                Playwright checks and screenshots
 
 ```bash
 npx --yes pnpm@11.21.0 install
+node tests/score_sync_test.mjs
 pip install playwright && playwright install chromium
 python3 tests/smoke_test.py     # 193 checks: fidelity, input rules, storage, charts, settings, import, regressions, themes, target, progress, shortcuts
 python3 tests/visual_check.py   # screenshots the start/game/stats/settings screens

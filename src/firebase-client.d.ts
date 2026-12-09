@@ -1,0 +1,19 @@
+import type { TestRecord } from './types';
+
+export interface ScoreAccount {
+  email: string | null;
+  listen(update: (records: unknown[], fromCache: boolean, pending: boolean) => void,
+    error: (error: Error) => void): () => void;
+  save(round: TestRecord): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export function connectFirebase(
+  config: Record<string, string>,
+  accountChanged: (account: ScoreAccount | null) => void,
+  reportError: (error: Error) => void,
+): {
+  stop(): void;
+  signIn(): Promise<unknown>;
+  signOut(): Promise<void>;
+};

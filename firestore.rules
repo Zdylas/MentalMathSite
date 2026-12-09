@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each document contains one round. The user ID in its path controls access.
+    match /arithmeticScoreSync/{uid}/rounds/{roundId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function validRound() {
+        let r = request.resource.data.record;
+        let fields = ['id', 'ts', 'duration', 'score', 'solved', 'ops', 'ranges',
+          'keystrokes', 'errors', 'accuracy', 'qpm', 'totalTimeMs', 'avgMs',
+          'consistency', 'problems'];
+        return request.resource.data.keys().hasOnly(['record'])
+          && r is map && r.keys().hasAll(fields)
+          && r.keys().hasOnly(fields.concat(['imported']))
+          && (!('imported' in r) || r.imported is bool)
+          && r.id == roundId && roundId.matches('^[A-Za-z0-9_-]{1,120}$')
+          && r.ts is number && r.ts >= -8640000000000000 && r.ts <= 8640000000000000
+          && r.duration is number && r.duration > 0 && r.duration < 86400
+          && r.score is number && r.solved is number && r.qpm is number
+          && nullableNumber(r.keystrokes) && nullableNumber(r.errors)
+          && nullableNumber(r.accuracy) && nullableNumber(r.totalTimeMs)
+          && nullableNumber(r.avgMs) && nullableNumber(r.consistency)
+          && r.ops is map && r.ops.keys().hasOnly(['add', 'sub', 'mul', 'div'])
+          && r.ops.add is bool && r.ops.sub is bool && r.ops.mul is bool && r.ops.div is bool
+          && r.ranges is map && r.ranges.size() <= 8
+          && r.problems is list && r.problems.size() <= 5000;
+      }
+
+      function nullableNumber(value) {
+        return value == null || value is number;
+      }
+
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && validRound();
+    }
+  }
+}
