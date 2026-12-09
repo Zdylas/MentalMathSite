@@ -122,12 +122,6 @@ def main():
             page.wait_for_timeout(800)
             page.screenshot(path=os.path.join(SHOTS, "app-stats-light.png"), full_page=True)
 
-            # op label sanity check
-            labels = page.evaluate(
-                """() => Array.from(document.querySelectorAll('#op-breakdown .op-name')).map(e => e.textContent.trim())"""
-            )
-            print("per operation labels:", labels)
-
             browser.close()
     finally:
         server.terminate()

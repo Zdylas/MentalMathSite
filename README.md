@@ -92,28 +92,14 @@ zero — the stats page distinguishes "no data" from "zero" everywhere.
 
 ## The stats page
 
-Filtered by session length, chart range and operation. Everything recalculates instantly.
+Performance, distribution and history follow the session length, chart range and operation filters.
 
-- **Summary cards** — tests run, best score, average of the last 10 and last 100 tests,
-  questions per minute, accuracy.
-- **Performance over time** — one dot per round, a smoothed trend line and a flatter
-  long-term average, on a plain round-number x axis (round 1, 2, 3 …) so the shape of your
-  progress reads at a glance. The score axis is a fixed 0–100 so rounds stay comparable.
-  The trend window (3/5/10/20 rounds) is configurable; the long line is always a 10-round
-  average. Switch the metric to questions/min, accuracy or average time per problem.
-- **Target** card and goal line — see *Target score* below.
-- **Progress** — the latest *N* rounds against the *N* before them (5, 10, 20 or 50), as a
-  table: average and best score, questions/min, accuracy, time per problem and consistency,
-  then solve time and accuracy for each operation. Every row shows both values, the change
-  and the percentage change, coloured green (better) or red (worse) with an arrow, so colour
-  is never the only signal; for times, lower is better. It follows the session-length and
-  operation filters but ignores the chart range, because a comparison is about rounds, not
-  dates. Operations you have no data for are left out, and rounds imported from a plain
-  score log (no per-problem data) contribute to the score rows only.
-- **Activity** — GitHub-style calendar heatmap of problems solved per day.
+- **Performance over time** — one dot per round, a smoothed trend line and a 10-round
+  average. The trend window is configurable. Switch the metric to score, questions/min,
+  accuracy or average time per problem.
+- **Activity over the past year** — a daily heatmap of problems solved or tests run across
+  the last 365 days, independent of the chart filters.
 - **Score distribution** — histogram of scores.
-- **Per operation** — average solve time and accuracy for `+`, `−`, `×`, `÷`.
-- **Personal bests** — best score per session length.
 - **Test history** — every round with score, accuracy, q/min, average time, operations and a
   sparkline trend. The list scrolls inside its own panel with a sticky header, so it never
   runs down the page, and a control caps it to the last 25 / 50 / 100 rounds (or all).
@@ -173,9 +159,8 @@ Settings → Target score holds one number per round length (30, 60, 120, 300, 6
 0 turns it off). Because a score only means something for a given length, the target is
 used wherever one length is in play: the stats **session length** filter, or all the data
 when every round has the same length. Then you get a dashed goal line on the performance
-chart (for *questions/min* the same goal is shown as questions per minute), a **Target**
-card with how many rounds reached it, a ✓ beside those rounds in the history, a *Target 50 ·
-5 short* line under the last test, and the same note on the line shown after each round.
+chart (for *questions/min* the same goal is shown as questions per minute), a ✓ beside
+rounds that reached it in the history, and a target note after each round.
 
 ## Keyboard shortcuts
 
@@ -248,7 +233,7 @@ tests/                Playwright checks and screenshots
 npx --yes pnpm@11.21.0 install
 node tests/score_sync_test.mjs
 pip install playwright && playwright install chromium
-python3 tests/smoke_test.py     # 193 checks: fidelity, input rules, storage, charts, settings, import, regressions, themes, target, progress, shortcuts
+python3 tests/smoke_test.py     # gameplay, storage, charts, settings, import, and shortcuts
 python3 tests/visual_check.py   # screenshots the start/game/stats/settings screens
 ```
 

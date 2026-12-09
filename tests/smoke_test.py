@@ -53,11 +53,6 @@ def mk_test(ts, score, duration=120, problems=None, accuracy=None, avg_ms=None):
     }
 
 
-def mk_problem(op, time_ms, keystrokes, errors):
-    return {"problem": "1 + 1", "answer": 2, "timeMs": time_ms, "entry": "2", "op": op,
-            "keystrokes": keystrokes, "errors": errors, "pasted": False, "solved": True}
-
-
 def start_server(port=PORT):
     proc = subprocess.Popen(
         ["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1",
@@ -313,11 +308,16 @@ def main():
             check("stats page visible", page.is_visible("#view-stats"))
             check("performance chart rendered", page.locator("#chart-performance svg").count() == 1)
             check("heatmap rendered", page.locator("#chart-heatmap svg").count() == 1)
-            check("heatmap has cells", page.locator("#chart-heatmap rect.heat-cell").count() > 0)
+            check("heatmap shows 365 days", page.locator("#chart-heatmap rect.heat-cell").count() == 365)
             check("distribution rendered", page.locator("#chart-distribution svg").count() == 1)
-            check("stat cards rendered", page.locator("#stat-cards .stat-card").count() == 7)
             check("history lists the test", page.locator("#history-list tr.row-click").count() == 1)
-            check("personal best table rendered", page.locator("#personal-bests table").count() == 1)
+            cards = page.locator("#view-stats .page > .card")
+            headings = cards.locator("h2").all_text_contents()
+            check("stats sections are in order", headings == [
+                "Performance over time", "Activity over the past year", "Score distribution", "Test history"
+            ], headings)
+            widths = cards.evaluate_all("(nodes) => nodes.map(node => node.getBoundingClientRect().width)")
+            check("stats sections all match the performance width", len(widths) == 4 and len(set(widths)) == 1, widths)
             page.locator("#history-list tr.row-click").first.click()
             page.wait_for_timeout(200)
             check("history row expands into per problem detail", page.locator("#history-list .detail-row:not([hidden])").count() == 1)
@@ -440,8 +440,8 @@ def main():
             page.wait_for_timeout(700)
             check("stats page renders with imported scores", page.locator("#chart-performance svg").count() == 1)
             check("imported rows appear in the history", page.locator("#history-list tr.row-click").count() == 3)
-            acc_card = page.locator("#stat-cards .stat-card").nth(5).text_content()
-            check("accuracy card shows no data instead of zero", "—" in acc_card, acc_card)
+            acc_cell = page.locator("#history-list tr.row-click").first.locator("td").nth(1).text_content()
+            check("history shows missing accuracy as a dash", acc_cell == "—", acc_cell)
 
             # ---------- 8. chart + colours ----------
             page.goto(URL + "#/stats")
@@ -720,7 +720,7 @@ def main():
                 nzp.evaluate("() => { location.hash = '#/stats'; }")
                 nzp.reload()
                 nzp.clock.run_for(300)
-                nzp.select_option("#f-range", "all")
+                nzp.select_option("#f-range", "12h")
                 nzp.clock.run_for(300)
                 rows = nzp.evaluate(HOT_ROWS)
                 check("heat map keeps a Wednesday on the Wednesday row (%s the NZ clock change)" % label, rows == [2], rows)
@@ -810,8 +810,6 @@ def main():
             page.wait_for_timeout(400)
             page.select_option("#f-range", "all")
             page.wait_for_timeout(200)
-            cards = page.locator("#stat-cards .stat-card").nth(6).inner_text()
-            check("target card counts rounds that reached it", "TARGET 50" in cards.upper() and "2 / 3" in cards, cards)
             check("the performance chart draws the goal line", page.locator("#chart-performance line.target-line").count() == 1)
             check("the goal line is labelled in the legend", "target 50" in page.inner_text("#chart-performance"))
             check("history ticks the rounds that reached it", page.locator("#history-list .hit-mark").count() == 2)
@@ -823,15 +821,6 @@ def main():
             page.wait_for_timeout(200)
             check("no goal line on a metric it does not apply to", page.locator("#chart-performance line.target-line").count() == 0)
             page.select_option("#f-metric", "score")
-            page.select_option("#f-duration", "60")
-            page.wait_for_timeout(200)
-            check("a round length without a target points to Settings", "set one for 60s" in page.inner_text("#stat-cards"), page.inner_text("#stat-cards")[-80:])
-
-            page.goto(URL + "#/")
-            page.reload()
-            page.wait_for_timeout(300)
-            check("the last test shows the gap to the target", "Target 50 · 10 short" in page.inner_text("#last-test-panel"), page.inner_text("#last-test-panel"))
-
             set_store(page, [mk_test(now_ms - 2 * 3600000, 60), mk_test(now_ms - 3600000, 40)], {"targets": {"120": 150}})
             page.goto(URL + "#/stats")
             page.reload()
@@ -846,8 +835,8 @@ def main():
             page.wait_for_timeout(400)
             page.select_option("#f-range", "all")
             page.wait_for_timeout(200)
-            check("mixed round lengths: no goal line and the card asks for a length",
-                  page.locator("#chart-performance line.target-line").count() == 0 and "pick a session length" in page.inner_text("#stat-cards"))
+            check("mixed round lengths have no goal line",
+                  page.locator("#chart-performance line.target-line").count() == 0)
 
             # the "Saved" line mentions the target (a 30s round on a fake clock)
             fc = browser.new_context(viewport={"width": 1280, "height": 900})
@@ -862,67 +851,7 @@ def main():
             check("the saved line reports a missed target", "short of the 1 target" in fcp.inner_text("#game-links"), fcp.inner_text("#game-links"))
             fc.close()
 
-            # ---------- 12. progress table ----------
-            def rows_for(prev_score, last_score):
-                out = [mk_test(now_ms - (40 - i) * 60000, 10) for i in range(5)]     # too old to be in either window
-                for i in range(10):
-                    out.append(mk_test(now_ms - (30 - i) * 60000, prev_score, accuracy=80, avg_ms=2500,
-                                       problems=[mk_problem("add", 2000, 4, 1), mk_problem("mul", 3000, 4, 0)]))
-                for i in range(10):
-                    out.append(mk_test(now_ms - (10 - i) * 60000, last_score, accuracy=90, avg_ms=2250,
-                                       problems=[mk_problem("add", 1500, 4, 0), mk_problem("mul", 3000, 4, 1)]))
-                return out
-
-            set_store(page, rows_for(30, 36))
-            page.goto(URL + "#/stats")
-            page.reload()
-            page.wait_for_timeout(400)
-            def prow(label, nth=0):
-                return page.locator("#progress-table tbody tr", has_text=label).nth(nth)
-            avg = prow("Average score").inner_text()
-            check("progress: average score before / latest / change / %", all(x in avg for x in ["30.0", "36.0", "+6.0", "+20.0%"]), avg)
-            check("progress: only the two windows count (older rounds ignored)", "30.0" in avg and "10.0" not in avg.replace("30.0", ""), avg)
-            qpm = prow("Questions / min").inner_text()
-            check("progress: questions per minute", all(x in qpm for x in ["15.0", "18.0", "+3.0"]), qpm)
-            acc = prow("Accuracy", 0).inner_text()
-            check("progress: accuracy change is in points", all(x in acc for x in ["80.0%", "90.0%", "+10.0 pts", "+12.5%"]), acc)
-            tm = prow("Avg time / problem").inner_text()
-            check("progress: time per problem is in seconds and lower is better", all(x in tm for x in ["2.50s", "2.25s", "−0.25s", "−10.0%"]), tm)
-            check("progress: a lower time is marked better", prow("Avg time / problem").locator("td.delta.is-better").count() == 2)
-            add_time = prow("+ Addition", 0).inner_text()
-            check("progress: addition solve time by operation", all(x in add_time for x in ["2.00s", "1.50s", "−0.50s", "−25.0%"]), add_time)
-            add_acc = prow("+ Addition", 1).inner_text()
-            check("progress: addition accuracy by operation", all(x in add_acc for x in ["75.0%", "100.0%", "+25.0 pts", "+33.3%"]), add_acc)
-            check("progress: an unchanged time is neutral", prow("× Multiplication", 0).locator("td.delta.is-same").count() == 2, prow("× Multiplication", 0).inner_text())
-            check("progress: a drop in accuracy is marked worse", prow("× Multiplication", 1).locator("td.delta.is-worse").count() == 2, prow("× Multiplication", 1).inner_text())
-            check("progress: operations with no data are left out", page.locator("#progress-table tbody tr", has_text="Subtraction").count() == 0)
-            page.select_option("#f-progress-window", "5")
-            page.wait_for_timeout(200)
-            check("progress: the window can be changed", "latest 5 vs the 5 before" in page.inner_text("#progress-sub"), page.inner_text("#progress-sub"))
-
-            set_store(page, [mk_test(now_ms - i * 60000, 30 + i) for i in range(5)])
-            page.reload()
-            page.wait_for_timeout(400)
-            page.select_option("#f-progress-window", "10")
-            page.wait_for_timeout(200)
-            check("progress: too few rounds explains what is needed", "at least 11 rounds" in page.inner_text("#progress-table"), page.inner_text("#progress-table"))
-
-            set_store(page, [mk_test(now_ms - (40 - i) * 60000, 40, duration=120) for i in range(12)] + [mk_test(now_ms - (20 - i) * 60000, 20, duration=60) for i in range(12)])
-            page.reload()
-            page.wait_for_timeout(400)
-            page.select_option("#f-progress-window", "10")
-            page.wait_for_timeout(200)
-            check("progress: mixed round lengths are flagged", "Round lengths are mixed" in page.inner_text("#progress-table"))
-            page.select_option("#f-duration", "120")
-            page.wait_for_timeout(200)
-            check("progress: choosing a length removes the warning", "Round lengths are mixed" not in page.inner_text("#progress-table"))
-            old_log = page.evaluate("""() => {
-              const r = ZT.stats.progress(ZT.store.tests().filter(t => t.duration === 120), 5);
-              return r.rows.map(x => x.key + ':' + x.verdict).join(',');
-            }""")
-            check("progress: a log without keystrokes still gives score rows", old_log.startswith("avgScore:same"), old_log)
-
-            # ---------- 13. keyboard shortcuts ----------
+            # ---------- 12. keyboard shortcuts ----------
             HASH = "() => location.hash"
             set_store(page, [])
             page.goto(URL + "#/")

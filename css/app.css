@@ -292,13 +292,6 @@ input:focus {
 }
 
 /* ----------------------------- cards ------------------------------ */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -347,48 +340,8 @@ input:focus {
   word-break: break-all;
 }
 
-.stat-card {
-  padding: 16px 18px;
-}
-
-.stat-label {
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--text-sub);
-  font-weight: 600;
-}
-
-.stat-value {
-  font-family: var(--font-mono);
-  font-size: 1.9rem;
-  font-weight: 600;
-  line-height: 1.2;
-  margin-top: 4px;
-}
-
-.stat-sub {
-  font-size: 0.78rem;
-  color: var(--text-sub);
-}
-
-.grid-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 18px;
-  margin-bottom: 18px;
-}
-
-.grid-2 .card + .card {
-  margin-top: 0;
-}
-
 body.compact .card {
   padding: 14px 16px;
-}
-
-body.compact .stat-value {
-  font-size: 1.55rem;
 }
 
 /* ----------------------------- charts ----------------------------- */
@@ -434,6 +387,10 @@ body.compact .stat-value {
 
 .chart-bar {
   cursor: pointer;
+}
+
+#chart-heatmap {
+  overflow-x: auto;
 }
 
 .heat-cell {
@@ -539,47 +496,6 @@ body.compact .stat-value {
 .detail-errors {
   margin-top: 10px;
   font-size: 0.8rem;
-  color: var(--text-sub);
-}
-
-/* ------------------------- per operation -------------------------- */
-.op-row {
-  display: grid;
-  grid-template-columns: 150px 1fr 58px 54px;
-  align-items: center;
-  gap: 12px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.op-row:last-child {
-  border-bottom: none;
-}
-
-.op-name {
-  font-size: 0.86rem;
-}
-
-.op-bar {
-  display: block;
-  height: 9px;
-  background: var(--bg-elevated);
-  border-radius: 5px;
-  overflow: hidden;
-}
-
-.op-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  border-radius: 5px;
-}
-
-.op-value,
-.op-acc {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  text-align: right;
   color: var(--text-sub);
 }
 
@@ -765,13 +681,6 @@ input[type='color']::-webkit-color-swatch {
 }
 
 /* --------------------------- start screen -------------------------- */
-.setup-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.9fr);
-  gap: 18px;
-  align-items: start;
-}
-
 .game-options dl {
   margin: 0;
 }
@@ -837,73 +746,6 @@ input[type='color']::-webkit-color-swatch {
 .btn.primary:hover {
   filter: brightness(1.08);
   color: #17181a;
-}
-
-.setup-links {
-  margin: 18px 0 0;
-  font-size: 0.88rem;
-}
-
-.setup-links a {
-  color: var(--text-sub);
-  text-decoration: none;
-}
-
-.setup-links a:hover {
-  color: var(--accent);
-}
-
-.last-test-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.last-test-score {
-  font-family: var(--font-mono);
-  font-size: 2.7rem;
-  font-weight: 600;
-  line-height: 1;
-  color: var(--accent);
-}
-
-.last-test-meta {
-  font-size: 0.84rem;
-  color: var(--text-sub);
-}
-
-.last-test-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.last-test-grid div {
-  background: var(--bg-elevated);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-}
-
-.last-test-grid span {
-  display: block;
-  font-size: 0.66rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-sub);
-}
-
-.last-test-grid b {
-  font-family: var(--font-mono);
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-.last-test-trend {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-sub);
-  font-size: 0.78rem;
 }
 
 /* ---------------------------- game screen ---------------------------- */
@@ -1068,15 +910,8 @@ input[type='color']::-webkit-color-swatch {
 }
 
 @media (max-width: 860px) {
-  .setup-layout {
-    grid-template-columns: 1fr;
-  }
   .game-stage {
     padding: 18px 16px 48px;
-  }
-  .op-row {
-    grid-template-columns: 120px 1fr 52px 48px;
-    gap: 8px;
   }
   .table {
     font-size: 0.8rem;
@@ -1191,7 +1026,7 @@ input[type='color']::-webkit-color-swatch {
 }
 
 /* =====================================================================
-   Themes, font, target score, progress table, keyboard shortcuts
+   Themes, font, target score, keyboard shortcuts
    ===================================================================== */
 
 /* ---- good / bad / text-on-accent, per theme ------------------------ */
@@ -1343,61 +1178,4 @@ kbd {
   color: var(--good);
   font-weight: 700;
   margin-left: 6px;
-}
-
-.last-test-target {
-  margin: 8px 0 0;
-  font-size: 0.86rem;
-  color: var(--text-sub);
-}
-
-.last-test-target.is-hit {
-  color: var(--good);
-  font-weight: 600;
-}
-
-/* ---- progress table -------------------------------------------------- */
-.progress-table {
-  width: 100%;
-}
-
-.progress-table th.num,
-.progress-table td.num {
-  text-align: right;
-  padding-right: 14px;
-  font-family: var(--font-mono);
-}
-
-.progress-table td.label {
-  white-space: nowrap;
-}
-
-.progress-table tr.group td {
-  padding-top: 18px;
-  font-size: 0.74rem;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  font-weight: 700;
-  color: var(--text-sub);
-  border-bottom: 1px solid var(--border-strong);
-}
-
-.progress-table tr.group:first-child td {
-  padding-top: 10px;
-}
-
-.progress-table .delta.is-better {
-  color: var(--good);
-}
-
-.progress-table .delta.is-worse {
-  color: var(--bad);
-}
-
-.progress-table .delta.is-same {
-  color: var(--text-sub);
-}
-
-.progress-wrap {
-  overflow-x: auto;
 }

@@ -24,34 +24,14 @@ const [history, setHistory] = createSignal({
   targets: {} as Settings['targets'],
   selected: -1,
 });
-const [recentTests, setRecentTests] = createSignal({
-  tests: [] as TestRecord[],
-  targets: {} as Settings['targets'],
-});
-export { view, round, history, recentTests };
+export { view, round, history };
 
 export function selectHistory(index: number) {
   setHistory(current => ({ ...current, selected: current.selected === index ? -1 : index }));
 }
 
-const [statPanels, setStatPanels] = createSignal({
-  summary: stats.summarize([]),
-  targetSummary: stats.targetSummary([], 0),
-  decimals: 0,
-  target: 0,
-  duration: null as number | null,
-  operations: Object.values(stats.opStats([])).filter(op => op.n > 0),
-  bests: [] as TestRecord[],
-});
-export { statPanels };
-
-const [progressPanel, setProgressPanel] = createSignal({
-  progress: stats.progress([], 10),
-  duration: 'all',
-  count: 0,
-});
 const [shortcutsEnabled, setShortcutsEnabled] = createSignal(true);
-export { progressPanel, shortcutsEnabled };
+export { shortcutsEnabled };
 
 const operations = ['add', 'sub', 'mul', 'div'] as const;
 const colorSlots = ['accent', 'trend', 'avg', 'dot'] as const;
@@ -130,7 +110,6 @@ var state = {
   audioCtx: null as AudioContext | null,
   filtersInit: false,
   historyRows: '25',
-  progressWindow: '10',
   opNames: { add: 'Addition', sub: 'Subtraction', mul: 'Multiplication', div: 'Division' },
   opSigns: { add: '+', sub: '−', mul: '×', div: '÷' },
 };
@@ -302,7 +281,6 @@ function route() {
   }
   state.game = null;
   showView('setup');
-  renderSetup();
 }
 
 /* ----------------------------- setup ------------------------------ */
@@ -369,10 +347,6 @@ function applyDefaultsToForm(settings: Settings) {
     if (input) input.value = String(d.ranges[key]);
   });
   field('opt-duration').value = String(d.duration);
-}
-
-function renderSetup() {
-  setRecentTests({ tests: store.tests(), targets: store.settings().targets });
 }
 
 /* ------------------------------ game ------------------------------ */
@@ -549,23 +523,9 @@ function finishGame(result: RoundResult, options: GameOptions, account: ReturnTy
       if (state.game === game) setRound('resultNote', 'Score sync failed · ' + error.message);
     });
   }
-  renderSetup();
   updateHints();
 }
 
-function renderProgress(all: TestRecord[], filters: Filters) {
-  const size = Number(state.progressWindow) || 10;
-  field('f-progress-window').value = String(size);
-  const pool = stats.filterTests(all, { duration: filters.duration, op: filters.op });
-  const progress = stats.progress(pool, size);
-  setProgressPanel({ progress, duration: filters.duration || 'all', count: pool.length });
-  el('progress-sub').textContent = progress.previousCount
-    ? 'latest ' + progress.recentCount + ' vs the ' + progress.previousCount + ' before' +
-      (progress.previousCount < size ? ' (all there are)' : '') + ' · ignores the chart range'
-    : '';
-}
-
-/* --------------------------- font note ---------------------------- */
 function updateFontNote(s: Settings) {
   var note = el('font-note');
   if (!note) return;
@@ -708,23 +668,10 @@ function renderStats() {
   var filters = readFilters();
   var all = store.tests();
   var tests = stats.filterTests(all, filters);
-  var summary = stats.summarize(tests);
-  var d = settings.decimals ? 2 : 0;
-
   /* target score: needs one round length (the filter, or the only one in the data) */
   var tgtDuration =
     filters.duration !== 'all' ? Number(filters.duration) : stats.singleDuration(tests);
   var target = tgtDuration ? stats.targetFor(settings.targets, tgtDuration) : 0;
-  setStatPanels({
-    summary,
-    targetSummary: stats.targetSummary(tests, target),
-    decimals: d,
-    target,
-    duration: tgtDuration,
-    operations: Object.values(stats.opStats(tests)).filter(op => op.n > 0),
-    bests: stats.bestsByDuration(all),
-  });
-
   /* performance over time - one dot per round, a smoothed trend and a
      flatter long average, on a plain round-number x axis */
   var series = stats.timeSeries(tests, filters.metric);
@@ -825,7 +772,7 @@ function renderStats() {
       return String(Math.round(v));
     },
     yFormat: function (v) {
-      return filters.metric === 'avgMs' ? Math.round(v) : num(v, 0);
+      return filters.metric === 'avgMs' ? Math.round(v) : num(v, settings.decimals ? 2 : 0);
     },
     height: 280,
     hLines: targetY
@@ -839,23 +786,13 @@ function renderStats() {
       : [],
   });
 
-  renderProgress(all, filters);
-
-  /* activity heatmap - the window is wider than the chart range so the
-     calendar keeps its shape even on a fresh profile */
-  var weeks =
-    ({ '12h': 4, '24h': 8, '7d': 13, '30d': 26, all: 26 } as Record<string, number>)[filters.range] || 26;
+  const activityMetric = settings.heatmap === 'tests' ? 'tests' : 'problems';
   charts.heatmap(el('chart-heatmap'), {
     data: stats.dailyMap(all),
-    metric: settings.heatmap === "tests" ? "tests" : "problems",
-    weeks: weeks,
-    valueLabel: settings.heatmap === 'tests' ? 'tests' : 'problems',
+    metric: activityMetric,
+    valueLabel: activityMetric,
   });
-  var heatSub = el('heatmap-sub');
-  if (heatSub) {
-    heatSub.textContent =
-      settings.heatmap === 'tests' ? 'Tests run per day' : 'Problems solved per day';
-  }
+  el('heatmap-sub').textContent = activityMetric === 'tests' ? 'Tests run per day' : 'Problems solved per day';
 
   /* distribution */
   var bins = stats.histogram(tests, 16);
@@ -1234,11 +1171,6 @@ function init() {
   el('shortcuts-modal').addEventListener('click', function (evt) {
     if (evt.target === el('shortcuts-modal')) closeShortcuts();
   });
-  el('f-progress-window').addEventListener('change', function () {
-    state.progressWindow = field('f-progress-window').value;
-    renderStats();
-  });
-
   var answer = field('game-answer');
   var prevValue = '';
   answer.addEventListener('input', function () {
@@ -1282,7 +1214,6 @@ function init() {
 
   window.addEventListener('hashchange', route, { signal });
   window.addEventListener('score-history', () => {
-    renderSetup();
     if (view() === 'stats') renderStats();
     if (view() === 'settings') renderSettings();
   }, { signal });

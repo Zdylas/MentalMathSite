@@ -42,7 +42,6 @@ interface HeatmapOptions {
   data: Record<string, { problems: number; tests: number; score: number }>;
   metric?: 'problems' | 'tests' | 'score';
   valueLabel?: string;
-  weeks?: number;
 }
 
 /* ------------------------------------------------------------------
@@ -475,7 +474,7 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
   clear(container);
   var data = cfg.data || {};
   var metric = cfg.metric || 'problems';
-  var weeks = cfg.weeks || 26;
+  const weeks = 53;
   var gap = 3;
   var padL = 30;
   var padT = 18;
@@ -489,15 +488,19 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   }
   var thisMonday = addDays(today, -dow);
+  const firstDay = addDays(today, -364);
+  const firstKey = stats.dayKey(firstDay.getTime());
+  const lastKey = stats.dayKey(today.getTime());
 
   var available = container.clientWidth || 420;
   var cell = Math.max(
     8,
-    Math.min(20, Math.floor((available - padL - (weeks - 1) * gap) / weeks)),
+    Math.min(20, (available - padL - (weeks - 1) * gap) / weeks),
   );
 
   var maxValue = 0;
   Object.keys(data).forEach(function (key) {
+    if (key < firstKey || key > lastKey) return;
     var v = data[key][metric] || 0;
     if (v > maxValue) maxValue = v;
   });
@@ -521,6 +524,7 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
     height: h,
     class: 'chart-svg heatmap',
     preserveAspectRatio: 'xMinYMin meet',
+    style: 'min-width: ' + w + 'px',
   });
 
   const monthLabels: { month: number; x: number }[] = [];
@@ -529,7 +533,7 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
     var weekStart = addDays(thisMonday, -(weeks - 1 - col) * 7);
     for (var row = 0; row < 7; row++) {
       var date = addDays(weekStart, row);
-      if (date.getTime() > today.getTime()) continue;
+      if (date < firstDay || date > today) continue;
       var key = stats.dayKey(date.getTime());
       var entry = data[key];
       var value = entry ? entry[metric] || 0 : 0;
@@ -564,7 +568,7 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
       })(date, value);
       root.appendChild(rect);
     }
-    var month = weekStart.getMonth();
+    var month = (weekStart < firstDay ? firstDay : weekStart).getMonth();
     if (monthLabels.length === 0 || monthLabels[monthLabels.length - 1].month !== month) {
       monthLabels.push({ month: month, x: x });
     }

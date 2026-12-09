@@ -1,5 +1,3 @@
-import { Progress } from './progress';
-import { OperationBreakdown, PersonalBests, SummaryCards } from './stat-panels';
 import { view } from './ui';
 import { History } from './history';
 
@@ -9,7 +7,6 @@ export function Stats() {
       <div class="page">
         <header class="page-head">
           <h1>Your Stats</h1>
-          <p class="page-sub">Stored locally in this browser</p>
         </header>
 
         <div class="controls">
@@ -55,8 +52,6 @@ export function Stats() {
           </div>
         </div>
 
-        <div class="cards" id="stat-cards"><SummaryCards /></div>
-
         <section class="card">
           <div class="card-head">
             <h2>Performance over time</h2>
@@ -65,55 +60,21 @@ export function Stats() {
           <div class="chart" id="chart-performance"></div>
         </section>
 
-        <section class="card" id="progress-card">
+        <section class="card">
           <div class="card-head">
-            <h2>Progress</h2>
-            <div class="head-tools">
-              <span class="card-sub" id="progress-sub"></span>
-              <select id="f-progress-window" class="mini-select" aria-label="Rounds to compare">
-                <option value="5">5 vs 5</option>
-                <option value="10">10 vs 10</option>
-                <option value="20">20 vs 20</option>
-                <option value="50">50 vs 50</option>
-              </select>
-            </div>
+            <h2 id="activity-title">Activity over the past year</h2>
+            <span class="card-sub" id="heatmap-sub"></span>
           </div>
-          <div id="progress-table"><Progress /></div>
+          <div class="chart" id="chart-heatmap" tabIndex={0} role="region" aria-labelledby="activity-title"></div>
         </section>
 
-        <div class="grid-2">
-          <section class="card">
-            <div class="card-head">
-              <h2>Activity</h2>
-              <span class="card-sub" id="heatmap-sub">Problems solved per day</span>
-            </div>
-            <div class="chart" id="chart-heatmap"></div>
-          </section>
-          <section class="card">
-            <div class="card-head">
-              <h2>Score distribution</h2>
-              <span class="card-sub" id="distribution-sub"></span>
-            </div>
-            <div class="chart" id="chart-distribution"></div>
-          </section>
-        </div>
-
-        <div class="grid-2">
-          <section class="card">
-            <div class="card-head">
-              <h2>Per operation</h2>
-              <span class="card-sub">Average solve time</span>
-            </div>
-            <div id="op-breakdown"><OperationBreakdown /></div>
-          </section>
-          <section class="card">
-            <div class="card-head">
-              <h2>Personal bests</h2>
-              <span class="card-sub">Best score per session length</span>
-            </div>
-            <div id="personal-bests"><PersonalBests /></div>
-          </section>
-        </div>
+        <section class="card">
+          <div class="card-head">
+            <h2>Score distribution</h2>
+            <span class="card-sub" id="distribution-sub"></span>
+          </div>
+          <div class="chart" id="chart-distribution"></div>
+        </section>
 
         <section class="card">
           <div class="card-head">
