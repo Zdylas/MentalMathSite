@@ -15,7 +15,6 @@ export function Setup() {
         <section class="card">
           <div class="card-head">
             <h2>Game setup</h2>
-            <span class="card-sub">Same rules as arithmetic.zetamac.com</span>
           </div>
           <form id="setup-form" class="game-options" method="post" action="#">
             <dl>

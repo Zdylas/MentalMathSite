@@ -672,6 +672,10 @@ input[type='color']::-webkit-color-swatch {
 }
 
 /* --------------------------- start screen -------------------------- */
+#view-setup .page {
+  max-width: 740px;
+}
+
 .game-options dl {
   margin: 0;
 }
