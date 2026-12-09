@@ -16,14 +16,24 @@ export function App() {
           <a class="brand" href="#/">Arithmetic<span>Game</span></a>
           <nav class="topnav-links">
             <a href="#/" data-nav="setup" classList={{ "is-active": view() === "setup" }}>Test</a>
-            <a href="#/stats" data-nav="stats" classList={{ "is-active": view() === "stats" }}>Stats</a>
             <a
               href="#/settings"
               data-nav="settings"
-              classList={{ "is-active": view() === "settings", "nav-profile": !!email() }}
-              aria-label="Profile settings"
+              class="nav-icon"
+              classList={{ "is-active": view() === "settings" }}
+              aria-label="Settings"
               aria-current={view() === "settings" ? "page" : undefined}
-              title={email() || "Profile settings"}
+              title="Settings"
+            >
+              <span aria-hidden="true">⚙︎</span>
+            </a>
+            <a
+              href="#/stats"
+              data-nav="stats"
+              classList={{ "is-active": view() === "stats", "nav-icon": !!email() }}
+              aria-label="Profile stats"
+              aria-current={view() === "stats" ? "page" : undefined}
+              title={email() ? `Stats for ${email()}` : "Profile stats"}
             >
               {email()?.charAt(0).toUpperCase() || 'Profile'}
             </a>

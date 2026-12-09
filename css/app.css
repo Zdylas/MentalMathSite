@@ -1296,7 +1296,7 @@ kbd {
   text-align: left;
 }
 
-.topnav-links .nav-profile {
+.topnav-links .nav-icon {
   align-self: center;
   display: grid;
   place-items: center;
@@ -1310,8 +1310,13 @@ kbd {
   font-weight: 700;
 }
 
-.topnav-links .nav-profile:hover {
+.topnav-links .nav-icon:hover {
   border-color: var(--accent);
+}
+
+.topnav-links [data-nav="settings"] span {
+  font-size: 1.15rem;
+  line-height: 1;
 }
 
 .modal.wide {

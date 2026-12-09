@@ -198,7 +198,7 @@ under the card, and all shortcuts can be switched off in Settings → Gameplay.
 Preferences and guest history live in this browser under the localStorage key
 `zetamac-tracker:v1`. Use **Export JSON** to back up the current history.
 
-Open **Profile** to sign in under **Score sync**. Existing browser rounds sync
+Open the **Settings** cog to sign in under **Score sync**. Existing browser rounds sync
 automatically when your account history loads. Sign in with the same Google account
 on another device to see those rounds and any new ones. While signed in, JSON imports
 merge rounds into the account and **Clear history** deletes account rounds across devices.
