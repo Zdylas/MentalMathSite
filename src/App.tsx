@@ -5,11 +5,11 @@ import { Game } from './game';
 import { Stats } from './stats-view';
 import { Settings } from './settings';
 import { Leaderboard } from './leaderboard-view';
-import { scoreAccount } from './score-sync';
+import { DisplayNamePrompt, scoreAccount, scoreProfile } from './score-sync';
 
 export function App() {
   onMount(() => onCleanup(ui.init()));
-  const email = () => scoreAccount()?.email;
+  const accountLabel = () => scoreProfile()?.displayName || scoreAccount()?.email;
   return (
     <>
       <div id="app">
@@ -40,12 +40,12 @@ export function App() {
             <a
               href="#/stats"
               data-nav="stats"
-              classList={{ "is-active": view() === "stats", "nav-icon": !!email() }}
+              classList={{ "is-active": view() === "stats", "nav-icon": !!accountLabel() }}
               aria-label="Profile stats"
               aria-current={view() === "stats" ? "page" : undefined}
-              title={email() ? `Stats for ${email()}` : "Profile stats"}
+              title={accountLabel() ? `Stats for ${accountLabel()}` : "Profile stats"}
             >
-              {email()?.charAt(0).toUpperCase() || 'Profile'}
+              {Array.from(accountLabel() ?? '')[0]?.toUpperCase() || 'Profile'}
             </a>
           </nav>
         </header>
@@ -62,6 +62,8 @@ export function App() {
       </div>
 
       <div class="tooltip" id="chart-tooltip" hidden></div>
+
+      <DisplayNamePrompt />
 
       <div class="modal-backdrop" id="confirm-modal" hidden>
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">

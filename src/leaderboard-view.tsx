@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { leaderboardDurations, rankLeaderboardEntries } from './leaderboard';
 import type { LeaderboardDuration, LeaderboardEntry } from './leaderboard';
-import { leaderboardConnection, leaderboardSyncError, scoreAccount } from './score-sync';
+import { chooseDisplayName, leaderboardConnection, leaderboardSyncError, scoreAccount, scoreProfile } from './score-sync';
 import { dateTime, num, view } from './ui';
 
 export function Leaderboard() {
@@ -48,7 +48,11 @@ export function Leaderboard() {
             and 2–100 on the right. Subtraction and division reverse those problems.
           </p>
           <Show when={!scoreAccount()}>
-            <p class="card-note"><a href="#/stats">Sign in on Profile</a> to submit your best qualifying scores.</p>
+            <p class="card-note"><a href="#/stats">Sign in on Profile</a> and choose a display name to publish your best qualifying scores.</p>
+          </Show>
+          <Show when={scoreAccount() && scoreProfile() === null}>
+            <p class="card-note">Choose a display name to publish your best qualifying scores.</p>
+            <button class="btn choose-display-name" type="button" onClick={chooseDisplayName}>Choose display name</button>
           </Show>
           <div class="btn-row leaderboard-durations" role="group" aria-label="Round duration">
             <For each={leaderboardDurations}>{length => (

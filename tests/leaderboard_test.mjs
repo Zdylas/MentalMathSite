@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { registerHooks } from 'node:module';
 import {
-  bestLeaderboardEntries, publicDisplayName, qualifiesForLeaderboard, rankLeaderboardEntries,
+  bestLeaderboardEntries, normalizeDisplayName, qualifiesForLeaderboard, rankLeaderboardEntries,
 } from '../src/leaderboard.ts';
 
 const standard = {
@@ -24,10 +24,11 @@ const disqualified = [
 assert.ok(qualifiesForLeaderboard(standard));
 assert.ok(qualifiesForLeaderboard(faster));
 assert.ok(disqualified.every(round => !qualifiesForLeaderboard(round)));
-assert.equal(publicDisplayName('Alice Example', 'alice@example.com'), 'Alice Example');
-assert.equal(publicDisplayName('alice@example.com', null), 'alice');
-assert.equal(publicDisplayName('', 'alice@example.com'), 'alice');
-assert.equal(publicDisplayName(null, null), 'Player');
+assert.equal(normalizeDisplayName('  Alice Example  '), 'Alice Example');
+assert.equal(normalizeDisplayName('猫'.repeat(24)), '猫'.repeat(24));
+for (const invalid of ['', 'A', 'A'.repeat(25), 'alice@example.com', 'Alice\nBob', 'Alice\0Bob', 'Alice\u2028Bob']) {
+  assert.throws(() => normalizeDisplayName(invalid), /2–24 characters/);
+}
 
 const alice = bestLeaderboardEntries([standard, faster, later, accurate, ...disqualified], 'alice', 'Alice');
 assert.equal(alice.size, 2);
@@ -42,9 +43,10 @@ assert.deepEqual(
 
 const docs = new Map();
 const listeners = new Map();
-const auth = { currentUser: { uid: 'alice', displayName: null, email: 'alice@example.com' } };
+const auth = { currentUser: { uid: 'alice', displayName: 'Google Name', email: 'alice@example.com' } };
 let writes = 0;
 const snapshot = ref => ({ ref, exists: () => docs.has(ref), data: () => docs.get(ref) });
+const profileRef = 'arithmeticScoreSync/alice';
 const query = path => [...docs.keys()].filter(ref => ref.startsWith(path + '/')).map(snapshot);
 const sdk = {
   initializeApp() {},
@@ -60,16 +62,24 @@ const sdk = {
   doc: (path, id) => path + '/' + id,
   setDoc: async (ref, value) => { docs.set(ref, value); },
   getDocsFromServer: async path => ({ docs: query(path), size: query(path).length }),
-  onSnapshot: (path, _options, update) => {
+  where: (field, _operator, value) => ({ field, value }),
+  query: (path, filter) => ({ path, filter }),
+  onSnapshot: (target, _options, update) => {
+    const { path, filter } = typeof target === 'string' ? { path: target } : target;
     listeners.set(path, (fromCache, hasPendingWrites = false) => update({
-      docs: query(path), metadata: { fromCache, hasPendingWrites },
+      ...snapshot(path),
+      docs: query(path).filter(row => !filter || row.data()[filter.field] === filter.value),
+      metadata: { fromCache, hasPendingWrites },
     }));
     return () => listeners.delete(path);
   },
   runTransaction: async (_db, run) => {
     const pending = [];
     await run({
-      get: async ref => snapshot(ref),
+      get: async ref => {
+        assert.equal(pending.length, 0, 'Transaction reads happen before writes');
+        return snapshot(ref);
+      },
       set: (ref, value) => pending.push(() => docs.set(ref, value)),
       delete: ref => pending.push(() => docs.delete(ref)),
     });
@@ -100,36 +110,73 @@ let account;
 const client = connectFirebase({}, next => { account = next; }, assert.fail);
 const entryPath = 'arithmeticLeaderboard/120/entries';
 const entryRef = entryPath + '/alice';
+const shortEntryRef = 'arithmeticLeaderboard/30/entries/alice';
 const scorePath = 'arithmeticScoreSync/alice/rounds';
 const rounds = [standard, faster, later, accurate, ...disqualified];
 await Promise.all(rounds.map(account.save));
 await account.syncLeaderboard(rounds);
+assert.equal(writes, 0, 'Private rounds save without a public entry before choosing a name');
+assert.equal(query(scorePath).length, rounds.length);
+
+let profile;
+const stopProfile = account.listenProfile(value => { profile = value; }, assert.fail);
+listeners.get(profileRef)(true);
+assert.equal(profile, undefined, 'Cached absence cannot trigger setup');
+listeners.get(profileRef)(false);
+assert.equal(profile, null);
+await assert.rejects(account.setDisplayName('Alice@'), /2–24 characters/);
+await account.setDisplayName('  Alice  ');
+assert.deepEqual(docs.get(profileRef), { displayName: 'Alice', nameChangesUsed: 0 });
+listeners.get(profileRef)(false, true);
+assert.equal(profile, null);
+listeners.get(profileRef)(false);
+assert.deepEqual(profile, { displayName: 'Alice', nameChangesUsed: 0 });
+await account.syncLeaderboard(rounds);
 assert.equal(docs.get(entryRef).roundId, 'accurate');
-assert.equal(docs.get(entryRef).displayName, 'alice');
-assert.equal(docs.get('arithmeticLeaderboard/30/entries/alice').roundId, 'faster');
-assert.equal(writes, 2);
+assert.equal(docs.get(entryRef).displayName, 'Alice');
+assert.equal(docs.get(shortEntryRef).roundId, 'faster');
+assert.equal(writes, 3);
 await account.syncLeaderboard(rounds);
 await account.syncLeaderboard([standard]);
-assert.equal(writes, 2, 'An identical or stale history does not write');
+assert.equal(writes, 3, 'An identical or stale history does not write');
 
 const update = { ...accurate, id: 'new-best', score: 60, qpm: 30 };
 await account.save(update);
 await account.syncLeaderboard([...rounds, update]);
 assert.equal(docs.get(entryRef).roundId, 'new-best');
 
+await assert.rejects(account.setDisplayName('  Alice  '), /different/);
+await account.setDisplayName('Ally');
+assert.equal(docs.get(shortEntryRef).displayName, 'Ally');
+assert.equal(docs.get(entryRef).displayName, 'Ally');
+assert.equal(docs.get(entryRef).roundId, 'new-best');
+docs.delete(scorePath + '/faster');
+await account.setDisplayName('Ace');
+assert.ok(!docs.has(shortEntryRef), 'Renaming removes a row with a missing source');
+await account.setDisplayName('Aces');
+await assert.rejects(account.setDisplayName('Fourth change'), /No display name changes left/);
+listeners.get(profileRef)(false);
+assert.deepEqual(profile, { displayName: 'Aces', nameChangesUsed: 3 });
+assert.equal(docs.get(entryRef).displayName, 'Aces');
+
 let feed;
 const stop = client.listenLeaderboard(120, (entries, fromCache) => { feed = { entries, fromCache }; }, assert.fail);
+const legacyRef = entryPath + '/legacy';
+docs.set(legacyRef, { ...docs.get(entryRef), uid: 'legacy', displayName: 'Email Prefix', hasCustomDisplayName: undefined });
 listeners.get(entryPath)(true);
 assert.deepEqual(feed, { entries: [docs.get(entryRef)], fromCache: true });
 await account.clear();
 assert.equal(query(scorePath).length, 0);
 assert.ok(!docs.has(entryRef));
-assert.ok(!docs.has('arithmeticLeaderboard/30/entries/alice'));
+assert.ok(!docs.has(shortEntryRef));
+assert.deepEqual(docs.get(profileRef), { displayName: 'Aces', nameChangesUsed: 3 });
 await account.syncLeaderboard([update]);
 assert.ok(!docs.has(entryRef), 'A stale snapshot cannot restore a cleared score');
 listeners.get(entryPath)(false);
 assert.deepEqual(feed, { entries: [], fromCache: false });
 stop();
 assert.ok(!listeners.has(entryPath));
+stopProfile();
+assert.ok(!listeners.has(profileRef));
 
 console.log('Leaderboard qualification, ranking, Firebase sync, and clear checks passed.');

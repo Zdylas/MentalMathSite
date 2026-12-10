@@ -305,6 +305,30 @@ input:focus {
   margin-bottom: 18px;
 }
 
+.profile-display-name {
+  overflow-wrap: anywhere;
+}
+
+.display-name-form,
+.choose-display-name {
+  margin-bottom: 12px;
+}
+
+.display-name-form .ctl {
+  max-width: 24rem;
+}
+
+.display-name-form input[type='text'],
+.display-name-form .btn,
+.choose-display-name.btn {
+  min-width: 0;
+  min-height: 44px;
+}
+
+.display-name-form input[type='text'] {
+  font-size: max(16px, 1rem);
+}
+
 .card-head {
   display: flex;
   align-items: baseline;
@@ -1033,6 +1057,16 @@ input[type='color']::-webkit-color-swatch {
   margin: 0 0 8px;
   font-size: 1.05rem;
   font-weight: 700;
+}
+
+.display-name-modal {
+  width: min(484px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  color: var(--text-main);
+}
+
+.display-name-modal::backdrop {
+  background: rgba(0, 0, 0, 0.55);
 }
 
 .modal p {

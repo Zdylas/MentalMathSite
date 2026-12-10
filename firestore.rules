@@ -1,6 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    match /arithmeticScoreSync/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function validProfile() {
+        let p = request.resource.data;
+        return p.keys().hasOnly(['displayName', 'nameChangesUsed'])
+          && p.nameChangesUsed is int && p.displayName is string
+          && p.displayName.matches('^[^\\p{Z}\\p{Cc}@\\x{FEFF}][^\\p{Cc}\\p{Zl}\\p{Zp}@]{0,22}[^\\p{Z}\\p{Cc}@\\x{FEFF}]$');
+      }
+
+      function syncedEntry(seconds) {
+        let path = /databases/$(database)/documents/arithmeticLeaderboard/$(seconds)/entries/$(uid);
+        return !existsAfter(path) || getAfter(path).data.displayName == request.resource.data.displayName;
+      }
+
+      allow read: if isOwner();
+      allow create: if isOwner() && validProfile() && request.resource.data.nameChangesUsed == 0;
+      allow update: if isOwner() && validProfile()
+        && resource.data.nameChangesUsed is int && resource.data.nameChangesUsed < 3
+        && request.resource.data.nameChangesUsed == resource.data.nameChangesUsed + 1
+        && request.resource.data.displayName != resource.data.displayName
+        && syncedEntry('30') && syncedEntry('60') && syncedEntry('120');
+      allow delete: if false;
+    }
+
     // Each document contains one round. The user ID in its path controls access.
     match /arithmeticScoreSync/{uid}/rounds/{roundId} {
       function isOwner() {
@@ -46,6 +73,11 @@ service cloud.firestore {
         return seconds in ['30', '60', '120'];
       }
 
+      function matchesProfile(e) {
+        let profile = /databases/$(database)/documents/arithmeticScoreSync/$(uid);
+        return existsAfter(profile) && e.displayName == getAfter(profile).data.displayName;
+      }
+
       function matchesRound(e) {
         let r = getAfter(/databases/$(database)/documents/arithmeticScoreSync/$(uid)/rounds/$(e.roundId)).data.record;
         return r.duration == e.duration && r.score == e.score && r.qpm == e.qpm
@@ -59,10 +91,10 @@ service cloud.firestore {
 
       function validEntry() {
         let e = request.resource.data;
-        let fields = ['uid', 'displayName', 'duration', 'score', 'qpm', 'accuracy', 'ts', 'roundId'];
+        let fields = ['uid', 'displayName', 'hasCustomDisplayName', 'duration', 'score', 'qpm', 'accuracy', 'ts', 'roundId'];
         return e.keys().hasAll(fields) && e.keys().hasOnly(fields)
           && e.uid == uid
-          && e.displayName is string && e.displayName.size() <= 80 && e.displayName.matches('^[^@]+$')
+          && e.hasCustomDisplayName == true && matchesProfile(e)
           && e.duration is int
           && ((seconds == '30' && e.duration == 30) || (seconds == '60' && e.duration == 60)
             || (seconds == '120' && e.duration == 120))
@@ -74,7 +106,9 @@ service cloud.firestore {
           && matchesRound(e);
       }
 
-      allow read: if isRankedDuration();
+      // Owners can read old entries so choosing a name can replace them in place.
+      allow get: if isOwner() && isRankedDuration();
+      allow read: if isRankedDuration() && resource.data.hasCustomDisplayName == true;
       allow create, update: if isOwner() && validEntry();
       allow delete: if isOwner() && isRankedDuration();
     }

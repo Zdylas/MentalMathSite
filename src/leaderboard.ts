@@ -2,6 +2,12 @@ import type { Ranges, TestRecord } from './types';
 
 export const leaderboardDurations = [30, 60, 120] as const;
 export type LeaderboardDuration = typeof leaderboardDurations[number];
+export const displayNameChangeLimit = 3;
+
+export interface ScoreProfile {
+  displayName: string;
+  nameChangesUsed: number;
+}
 
 const standardRanges: Ranges = {
   add_left_min: 2,
@@ -17,6 +23,7 @@ const standardRanges: Ranges = {
 export interface LeaderboardEntry {
   uid: string;
   displayName: string;
+  hasCustomDisplayName: true;
   duration: LeaderboardDuration;
   score: number;
   qpm: number;
@@ -31,10 +38,12 @@ export function qualifiesForLeaderboard(round: TestRecord): round is TestRecord 
     && Object.entries(standardRanges).every(([key, value]) => round.ranges?.[key as keyof Ranges] === value);
 }
 
-export function publicDisplayName(displayName: string | null, email: string | null) {
-  return displayName?.split('@')[0].trim().slice(0, 80).trim()
-    || (email?.includes('@') && email.split('@')[0].trim().slice(0, 80).trim())
-    || 'Player';
+export function normalizeDisplayName(input: string) {
+  const name = input.trim();
+  if (!/^[^@]{2,24}$/u.test(name) || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(input)) {
+    throw new Error('Use 2–24 characters without @ or line breaks.');
+  }
+  return name;
 }
 
 function compareEntries(a: LeaderboardEntry, b: LeaderboardEntry) {
@@ -51,11 +60,11 @@ export function bestLeaderboardEntries(rounds: TestRecord[], uid: string, displa
   for (const round of rounds) {
     if (!qualifiesForLeaderboard(round) || !/^[A-Za-z0-9_-]{1,120}$/.test(round.id)
       || !(Number.isInteger(round.score) && round.score >= 0 && round.score <= Number.MAX_SAFE_INTEGER)
-      || !(round.qpm >= 0 && round.qpm <= Number.MAX_SAFE_INTEGER * 2)
+      || round.qpm !== round.score / (round.duration / 60)
       || !(round.accuracy === null || (round.accuracy >= 0 && round.accuracy <= 100))
       || !(Math.abs(round.ts) <= 8640000000000000)) continue;
     const entry: LeaderboardEntry = {
-      uid, displayName, duration: round.duration, score: round.score, qpm: round.qpm,
+      uid, displayName, hasCustomDisplayName: true, duration: round.duration, score: round.score, qpm: round.qpm,
       accuracy: round.accuracy, ts: round.ts, roundId: round.id,
     };
     const previous = best.get(entry.duration);
@@ -66,6 +75,7 @@ export function bestLeaderboardEntries(rounds: TestRecord[], uid: string, displa
 
 export function sameLeaderboardEntry(a?: LeaderboardEntry, b?: LeaderboardEntry) {
   return a === b || (!!a && !!b && a.uid === b.uid && a.displayName === b.displayName
+    && a.hasCustomDisplayName === b.hasCustomDisplayName
     && a.duration === b.duration && a.score === b.score && a.qpm === b.qpm
     && a.accuracy === b.accuracy && a.ts === b.ts && a.roundId === b.roundId);
 }
