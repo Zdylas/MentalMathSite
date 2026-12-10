@@ -1,5 +1,6 @@
 import { view } from './ui';
 import { History } from './history';
+import { ScoreSync } from './score-sync';
 
 export function Stats() {
   return (
@@ -8,6 +9,8 @@ export function Stats() {
         <header class="page-head">
           <h1>Your Stats</h1>
         </header>
+
+        <ScoreSync />
 
         <div class="controls">
           <div class="ctl">

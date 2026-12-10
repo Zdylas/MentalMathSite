@@ -7,7 +7,7 @@ import { store } from './store';
 import type { Settings } from './store';
 import type { ColorSlot, GameOptions, Metric, Operation, Operations, RangeKey, Ranges, RoundResult, TestRecord } from './types';
 
-type View = 'setup' | 'game' | 'stats' | 'settings';
+type View = 'setup' | 'game' | 'stats' | 'settings' | 'leaderboard';
 const [view, setView] = createSignal<View>('setup');
 const [round, setRound] = createStore({
   duration: 120,
@@ -238,6 +238,7 @@ function showView(name: View) {
       game: 'Arithmetic Game',
       stats: 'Your Stats – Arithmetic Game',
       settings: 'Settings – Arithmetic Game',
+      leaderboard: 'Leaderboard – Arithmetic Game',
     }[name] || 'Arithmetic Game';
   updateHints();
 }
@@ -276,6 +277,10 @@ function route() {
   if (name === 'settings') {
     showView('settings');
     renderSettings();
+    return;
+  }
+  if (name === 'leaderboard') {
+    showView('leaderboard');
     return;
   }
   state.game = null;
@@ -643,6 +648,7 @@ function onShortcut(evt: KeyboardEvent) {
   var k = String(key).toLowerCase();
   if (k === 't') location.hash = '#/';
   else if (k === 's') location.hash = '#/stats';
+  else if (k === 'l') location.hash = '#/leaderboard';
   else if (k === ',') location.hash = '#/settings';
 }
 
@@ -1122,7 +1128,7 @@ function bindSettings() {
         el('data-note').textContent = 'History cleared.';
         renderSettings();
       } catch (error) {
-        el('data-note').textContent = 'Could not clear history. ' + (error instanceof Error ? error.message : error);
+        el('data-note').textContent = 'Could not finish clearing scores. ' + (error instanceof Error ? error.message : error);
       }
     });
   });

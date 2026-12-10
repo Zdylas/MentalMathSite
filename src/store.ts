@@ -301,6 +301,7 @@ var Store = {
   setAccountTests: function (records: unknown[]) {
     accountTests = records.filter(isSyncRecord).sort((a, b) => a.ts - b.ts);
     window.dispatchEvent(new Event('score-history'));
+    return accountTests;
   },
 
   syncGuestScores: async function (target: ScoreAccount) {

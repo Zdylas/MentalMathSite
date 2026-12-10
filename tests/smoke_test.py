@@ -314,10 +314,10 @@ def main():
             cards = page.locator("#view-stats .page > .card")
             headings = cards.locator("h2").all_text_contents()
             check("stats sections are in order", headings == [
-                "Performance over time", "Activity over the past year", "Score distribution", "Test history"
+                "Score sync", "Performance over time", "Activity over the past year", "Score distribution", "Test history"
             ], headings)
             widths = cards.evaluate_all("(nodes) => nodes.map(node => node.getBoundingClientRect().width)")
-            check("stats sections all match the performance width", len(widths) == 4 and len(set(widths)) == 1, widths)
+            check("stats sections all match the performance width", len(widths) == 5 and len(set(widths)) == 1, widths)
             page.locator("#history-list tr.row-click").first.click()
             page.wait_for_timeout(200)
             check("history row expands into per problem detail", page.locator("#history-list .detail-row:not([hidden])").count() == 1)
@@ -437,6 +437,7 @@ def main():
 
             # imported scores must not break the stats page
             page.goto(URL + "#/stats")
+            page.select_option("#f-range", "all")
             page.wait_for_timeout(700)
             check("stats page renders with imported scores", page.locator("#chart-performance svg").count() == 1)
             check("imported rows appear in the history", page.locator("#history-list tr.row-click").count() == 3)
@@ -860,6 +861,15 @@ def main():
             page.keyboard.press("s")
             page.wait_for_timeout(100)
             check("S opens Stats", page.evaluate(HASH) == "#/stats", page.evaluate(HASH))
+            check("Profile has score sync sign-in", page.is_visible("#score-sync"))
+            page.keyboard.press("l")
+            page.wait_for_timeout(100)
+            check("L opens the Leaderboard", page.evaluate(HASH) == "#/leaderboard" and page.is_visible("#view-leaderboard"))
+            duration_group = page.get_by_role("group", name="Round duration")
+            check("Leaderboard has three durations", duration_group.get_by_role("button").all_text_contents() == ["30s", "60s", "120s"])
+            check("Leaderboard defaults to 120s", duration_group.get_by_role("button", name="120s").get_attribute("aria-pressed") == "true")
+            duration_group.get_by_role("button", name="30s").click()
+            check("Leaderboard duration can be changed", duration_group.get_by_role("button", name="30s").get_attribute("aria-pressed") == "true")
             page.keyboard.press(",")
             page.wait_for_timeout(100)
             check(", opens Settings", page.evaluate(HASH) == "#/settings", page.evaluate(HASH))
@@ -872,6 +882,7 @@ def main():
             page.keyboard.press("?")
             page.wait_for_timeout(100)
             check("? opens the shortcuts window", page.is_visible("#shortcuts-modal"))
+            check("The shortcuts window lists L for Leaderboard", page.get_by_role("row", name="L Leaderboard").is_visible())
             page.keyboard.press("s")
             page.wait_for_timeout(100)
             check("nothing else reacts while the window is open", page.evaluate(HASH) in ("#/", ""))
@@ -881,9 +892,13 @@ def main():
             page.keyboard.press("?")
             page.click("#shortcuts-close")
             check("Close closes it", not page.is_visible("#shortcuts-modal"))
+            page.get_by_role("link", name="Leaderboard", exact=True).click()
+            check("The Leaderboard link opens its route", page.evaluate(HASH) == "#/leaderboard")
             page.get_by_role("link", name="Profile stats").click()
+            page.wait_for_selector("#view-stats", state="visible")
             check("The profile opens Stats", page.evaluate(HASH) == "#/stats")
             page.keyboard.press("t")
+            page.wait_for_selector("#view-setup", state="visible")
             check("hints are shown on the start screen", page.is_visible("#setup-hints") and "enter" in page.inner_text("#setup-hints"))
 
             page.evaluate("() => document.activeElement && document.activeElement.blur()")

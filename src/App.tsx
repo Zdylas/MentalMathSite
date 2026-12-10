@@ -4,6 +4,7 @@ import { Setup } from './setup';
 import { Game } from './game';
 import { Stats } from './stats-view';
 import { Settings } from './settings';
+import { Leaderboard } from './leaderboard-view';
 import { scoreAccount } from './score-sync';
 
 export function App() {
@@ -16,6 +17,14 @@ export function App() {
           <a class="brand" href="#/">Arithmetic<span>Game</span></a>
           <nav class="topnav-links">
             <a href="#/" data-nav="setup" classList={{ "is-active": view() === "setup" }}>Test</a>
+            <a
+              href="#/leaderboard"
+              data-nav="leaderboard"
+              classList={{ "is-active": view() === "leaderboard" }}
+              aria-current={view() === "leaderboard" ? "page" : undefined}
+            >
+              Leaderboard
+            </a>
             <a
               href="#/settings"
               data-nav="settings"
@@ -46,6 +55,8 @@ export function App() {
 
         <Stats />
 
+        <Leaderboard />
+
         <Settings />
       </div>
 
@@ -72,6 +83,7 @@ export function App() {
               <tr><td><kbd>Esc</kbd></td><td>Leave the round (not saved) · back to the start screen after a round · close this window</td></tr>
               <tr><td><kbd>T</kbd></td><td>Test (the start screen)</td></tr>
               <tr><td><kbd>S</kbd></td><td>Stats</td></tr>
+              <tr><td><kbd>L</kbd></td><td>Leaderboard</td></tr>
               <tr><td><kbd>,</kbd></td><td>Settings</td></tr>
               <tr><td><kbd>?</kbd></td><td>This list</td></tr>
             </tbody>

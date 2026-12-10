@@ -1,5 +1,4 @@
 import { view } from './ui';
-import { ScoreSync } from './score-sync';
 
 export function Settings() {
   return (
@@ -269,8 +268,6 @@ export function Settings() {
           </div>
         </section>
 
-        <ScoreSync />
-
         <section class="card">
           <div class="card-head"><h2>Data</h2></div>
           <div class="settings-grid">
@@ -298,6 +295,7 @@ export function Settings() {
               </p>
               <p class="card-note" id="storage-note"></p>
               <p class="card-note" id="data-note"></p>
+              <p class="card-note"><a href="#/stats">Manage Google sign-in and score sync in Profile.</a></p>
             </div>
           </div>
         </section>

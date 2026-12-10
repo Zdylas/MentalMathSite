@@ -36,5 +36,47 @@ service cloud.firestore {
       allow read, delete: if isOwner();
       allow create, update: if isOwner() && validRound();
     }
+
+    match /arithmeticLeaderboard/{seconds}/entries/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      function isRankedDuration() {
+        return seconds in ['30', '60', '120'];
+      }
+
+      function matchesRound(e) {
+        let r = getAfter(/databases/$(database)/documents/arithmeticScoreSync/$(uid)/rounds/$(e.roundId)).data.record;
+        return r.duration == e.duration && r.score == e.score && r.qpm == e.qpm
+          && r.accuracy == e.accuracy && r.ts == e.ts
+          && r.ops.add && r.ops.sub && r.ops.mul && r.ops.div
+          && r.ranges.add_left_min == 2 && r.ranges.add_left_max == 100
+          && r.ranges.add_right_min == 2 && r.ranges.add_right_max == 100
+          && r.ranges.mul_left_min == 2 && r.ranges.mul_left_max == 12
+          && r.ranges.mul_right_min == 2 && r.ranges.mul_right_max == 100;
+      }
+
+      function validEntry() {
+        let e = request.resource.data;
+        let fields = ['uid', 'displayName', 'duration', 'score', 'qpm', 'accuracy', 'ts', 'roundId'];
+        return e.keys().hasAll(fields) && e.keys().hasOnly(fields)
+          && e.uid == uid
+          && e.displayName is string && e.displayName.size() <= 80 && e.displayName.matches('^[^@]+$')
+          && e.duration is int
+          && ((seconds == '30' && e.duration == 30) || (seconds == '60' && e.duration == 60)
+            || (seconds == '120' && e.duration == 120))
+          && e.score is int && e.score >= 0 && e.score <= 9007199254740991
+          && e.qpm is number && e.qpm == e.score / (e.duration / 60.0)
+          && (e.accuracy == null || (e.accuracy is number && e.accuracy >= 0 && e.accuracy <= 100))
+          && e.ts is number && e.ts >= -8640000000000000 && e.ts <= 8640000000000000
+          && e.roundId is string && e.roundId.matches('^[A-Za-z0-9_-]{1,120}$')
+          && matchesRound(e);
+      }
+
+      allow read: if isRankedDuration();
+      allow create, update: if isOwner() && validEntry();
+      allow delete: if isOwner() && isRankedDuration();
+    }
   }
 }
