@@ -81,16 +81,27 @@ function showTip(evt: MouseEvent, html: string) {
   t.innerHTML = html;
   t.hidden = false;
   var rect = t.getBoundingClientRect();
+  var width = document.documentElement.clientWidth;
+  var height = document.documentElement.clientHeight;
   var x = evt.clientX + 14;
   var y = evt.clientY + 14;
-  if (x + rect.width > window.innerWidth - 8) x = evt.clientX - rect.width - 14;
-  if (y + rect.height > window.innerHeight - 8) y = evt.clientY - rect.height - 14;
-  t.style.left = Math.max(4, x) + 'px';
-  t.style.top = Math.max(4, y) + 'px';
+  if (x + rect.width > width - 8) x = evt.clientX - rect.width - 14;
+  if (y + rect.height > height - 8) y = evt.clientY - rect.height - 14;
+  t.style.left = Math.max(8, Math.min(x, width - rect.width - 8)) + 'px';
+  t.style.top = Math.max(8, Math.min(y, height - rect.height - 8)) + 'px';
 }
 
 function hideTip() {
   tipNode().hidden = true;
+}
+
+function bindTip(mark: Element, html: string) {
+  const show = (event: Event) => {
+    if (event instanceof MouseEvent) showTip(event, html);
+  };
+  mark.addEventListener('mouseenter', show);
+  mark.addEventListener('click', show);
+  mark.addEventListener('mouseleave', hideTip);
 }
 
 function niceStep(range: number, count: number) {
@@ -191,9 +202,25 @@ function performanceChart(container: HTMLElement, cfg: PerformanceChartOptions) 
     return;
   }
 
-  var w = Math.max(300, container.clientWidth || 640);
+  var w = container.clientWidth || 640;
   var h = cfg.height || 280;
   var pad = { l: 46, r: 18, t: 18, b: 30 };
+  var legendX = pad.l;
+  var legendY = 10;
+  const legend = scatter.concat(lines, (cfg.hLines || []).map(line => ({
+    label: line.label, color: line.color, dashed: true, points: [],
+  }))).flatMap(series => {
+    if (!series.label) return [];
+    const width = 22 + series.label.length * 6.5;
+    if (legendX !== pad.l && legendX + width > w) {
+      legendX = pad.l;
+      legendY += 16;
+    }
+    const entry = { series, label: series.label, x: legendX, y: legendY };
+    legendX += width;
+    return [entry];
+  });
+  pad.t = legendY + 8;
   var innerW = w - pad.l - pad.r;
   var innerH = h - pad.t - pad.b;
 
@@ -315,6 +342,7 @@ function performanceChart(container: HTMLElement, cfg: PerformanceChartOptions) 
   });
 
   /* scatter points */
+  const renderedDots: { circle: Element; tip: string }[] = [];
   scatter.forEach(function (s) {
     (s.points || []).forEach(function (p) {
       var circle = svg('circle', {
@@ -325,34 +353,45 @@ function performanceChart(container: HTMLElement, cfg: PerformanceChartOptions) 
         opacity: s.opacity == null ? 0.55 : s.opacity,
         class: 'chart-point',
       });
-      circle.addEventListener('mouseenter', function (evt) {
-      if (!(evt instanceof MouseEvent)) return;
+      const tip = p.tip || '';
+      circle.addEventListener('mouseenter', function (event) {
         circle.setAttribute('r', String((s.radius || 3.2) + 2.5));
-        showTip(evt, p.tip || '');
+        if (tip && event instanceof MouseEvent) showTip(event, tip);
       });
       circle.addEventListener('mouseleave', function () {
         circle.setAttribute('r', String(s.radius || 3.2));
         hideTip();
       });
+      renderedDots.push({ circle, tip });
       root.appendChild(circle);
     });
   });
 
+  if (renderedDots.length) {
+    root.addEventListener('click', function (event) {
+      if (!(event instanceof MouseEvent)) return;
+      let nearest: { tip: string; dist: number } | null = null;
+      for (const dot of renderedDots) {
+        if (!dot.tip) continue;
+        const rect = dot.circle.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.hypot(event.clientX - cx, event.clientY - cy);
+        if (dist <= 22 && (!nearest || dist < nearest.dist)) {
+          nearest = { tip: dot.tip, dist };
+        }
+      }
+      if (nearest) showTip(event, nearest.tip);
+    });
+  }
+
   /* legend */
-  var legendX = pad.l;
-  var legendY = 10;
-  var entries = scatter.concat(lines).concat(
-    (cfg.hLines || []).map(function (h) {
-      return { label: h.label, color: h.color, dashed: true, points: [] };
-    }),
-  );
-  entries.forEach(function (s) {
-    if (!s.label) return;
+  legend.forEach(function ({ series: s, label, x, y }) {
     if (s.dot) {
       root.appendChild(
         svg('circle', {
-          cx: legendX + 4,
-          cy: legendY - 4,
+          cx: x + 4,
+          cy: y - 4,
           r: 3.5,
           fill: s.color,
           opacity: s.opacity == null ? 0.55 : s.opacity,
@@ -361,8 +400,8 @@ function performanceChart(container: HTMLElement, cfg: PerformanceChartOptions) 
     } else {
       root.appendChild(
         svg('rect', {
-          x: legendX,
-          y: legendY - 7,
+          x: x,
+          y: y - 7,
           width: 10,
           height: 3,
           rx: 1.5,
@@ -371,10 +410,9 @@ function performanceChart(container: HTMLElement, cfg: PerformanceChartOptions) 
         }),
       );
     }
-    var text = svg('text', { x: legendX + 13, y: legendY, class: 'legend-label' });
-    text.textContent = s.label;
+    var text = svg('text', { x: x + 13, y, class: 'legend-label' });
+    text.textContent = label;
     root.appendChild(text);
-    legendX += 22 + s.label.length * 6.5;
   });
 
   container.appendChild(root);
@@ -429,21 +467,8 @@ function histogram(container: HTMLElement, cfg: HistogramOptions) {
       opacity: 0.85,
       class: 'chart-bar',
     });
-    rect.addEventListener('mouseenter', function (evt) {
-      if (!(evt instanceof MouseEvent)) return;
-      showTip(
-        evt,
-        '<strong>' +
-          Math.round(b.x0) +
-          ' – ' +
-          Math.round(b.x1) +
-          '</strong><br />' +
-          (cfg.valueLabel || 'tests') +
-          ': ' +
-          b.count,
-      );
-    });
-    rect.addEventListener('mouseleave', hideTip);
+    bindTip(rect, '<strong>' + Math.round(b.x0) + ' – ' + Math.round(b.x1) +
+      '</strong><br />' + (cfg.valueLabel || 'tests') + ': ' + b.count);
     root.appendChild(rect);
     if (b.count) {
       var count = svg('text', {
@@ -471,6 +496,9 @@ function histogram(container: HTMLElement, cfg: HistogramOptions) {
 
 /* --------------------------- heatmap ----------------------------- */
 function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
+  const touchLayout = matchMedia('(max-width: 640px), (pointer: coarse)').matches;
+  const previousLeft = container.scrollLeft;
+  const atRecentEnd = previousLeft >= container.scrollWidth - container.clientWidth - 1;
   clear(container);
   var data = cfg.data || {};
   var metric = cfg.metric || 'problems';
@@ -494,7 +522,7 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
 
   var available = container.clientWidth || 420;
   var cell = Math.max(
-    8,
+    touchLayout ? 14 : 8,
     Math.min(20, (available - padL - (weeks - 1) * gap) / weeks),
   );
 
@@ -546,26 +574,9 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
         rx: 3,
         class: 'heat-cell heat-' + level(value),
       });
-      (function (d, v) {
-        rect.addEventListener('mouseenter', function (evt) {
-          if (!(evt instanceof MouseEvent)) return;
-          showTip(
-            evt,
-            '<strong>' +
-              d.toLocaleDateString(undefined, {
-                weekday: 'short',
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-              }) +
-              '</strong><br />' +
-              (cfg.valueLabel || 'problems') +
-              ': ' +
-              v,
-          );
-        });
-        rect.addEventListener('mouseleave', hideTip);
-      })(date, value);
+      bindTip(rect, '<strong>' + date.toLocaleDateString(undefined, {
+        weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+      }) + '</strong><br />' + (cfg.valueLabel || 'problems') + ': ' + value);
       root.appendChild(rect);
     }
     var month = (weekStart < firstDay ? firstDay : weekStart).getMonth();
@@ -593,6 +604,7 @@ function heatmap(container: HTMLElement, cfg: HeatmapOptions) {
   });
 
   container.appendChild(root);
+  if (touchLayout) container.scrollLeft = atRecentEnd ? container.scrollWidth : previousLeft;
 }
 
 /* -------------------------- sparkline ---------------------------- */

@@ -71,10 +71,10 @@ export function Stats() {
 
         <section class="card">
           <div class="card-head">
-            <h2>Test history</h2>
+            <h2 id="history-title">Test history</h2>
             <div class="head-tools">
               <span class="card-sub" id="history-sub"></span>
-              <select id="f-history-limit" class="mini-select">
+              <select id="f-history-limit" class="mini-select" aria-label="History limit">
                 <option value="25">Last 25</option>
                 <option value="50">Last 50</option>
                 <option value="100">Last 100</option>
@@ -82,7 +82,7 @@ export function Stats() {
               </select>
             </div>
           </div>
-          <div id="history-list" class="history-scroll"><History /></div>
+          <div id="history-list" class="history-scroll" tabIndex={0} role="region" aria-labelledby="history-title"><History /></div>
         </section>
       </div>
     </section>

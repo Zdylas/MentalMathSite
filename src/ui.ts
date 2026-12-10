@@ -231,7 +231,12 @@ function applyTheme(settings: Settings) {
 
 /* ------------------------------ views ----------------------------- */
 function showView(name: View) {
+  const changed = view() !== name;
   setView(name);
+  if (changed) {
+    el('chart-tooltip').hidden = true;
+    if (matchMedia('(max-width: 860px), (pointer: coarse)').matches) window.scrollTo(0, 0);
+  }
   document.title =
     {
       setup: 'Arithmetic Game',
@@ -266,12 +271,14 @@ function route() {
     }
     showView('game');
     var answer = qs<HTMLInputElement>('#view-game .answer');
-    if (answer && !answer.disabled) answer.focus();
+    if (answer && !answer.disabled) answer.focus({ preventScroll: true });
     return;
   }
   if (name === 'stats') {
     showView('stats');
-    renderStats();
+    queueMicrotask(() => {
+      if (view() === 'stats') renderStats();
+    });
     return;
   }
   if (name === 'settings') {
@@ -406,6 +413,13 @@ function startGame(options: GameOptions) {
 
   const answer = field('game-answer');
   answer.value = '';
+  const canAnswerNegative =
+    (options.add && options.add_left_min + options.add_right_min < 0) ||
+    (options.sub && options.add_right_min < 0) ||
+    (options.mul && ((options.mul_left_min < 0 && options.mul_right_max > 0) ||
+      (options.mul_right_min < 0 && options.mul_left_max > 0))) ||
+    (options.div && options.mul_right_min < 0);
+  answer.inputMode = canAnswerNegative ? 'text' : 'numeric';
   batch(() => {
     setRound({
       duration: options.duration,
@@ -418,7 +432,7 @@ function startGame(options: GameOptions) {
     showView('game');
   });
   location.hash = '#/play';
-  answer.focus();
+  answer.focus({ preventScroll: true });
 
   state.game = engine.createGame(options, {
     onProblem(problem) {
@@ -1171,6 +1185,9 @@ function init() {
   const listeners = new AbortController();
   const { signal } = listeners;
   document.addEventListener('keydown', onShortcut, { signal });
+  const dismissTooltip = () => { el('chart-tooltip').hidden = true; };
+  document.addEventListener('pointerdown', dismissTooltip, { signal });
+  window.addEventListener('scroll', dismissTooltip, { capture: true, signal });
   el('shortcuts-close').addEventListener('click', closeShortcuts);
   el('shortcuts-modal').addEventListener('click', function (evt) {
     if (evt.target === el('shortcuts-modal')) closeShortcuts();
@@ -1214,6 +1231,7 @@ function init() {
   }, { signal });
   let resizeTimer: number | undefined;
   window.addEventListener('resize', function () {
+    dismissTooltip();
     if (!el('view-stats').hidden) {
       clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {

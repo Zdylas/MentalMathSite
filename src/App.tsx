@@ -15,8 +15,9 @@ export function App() {
       <div id="app">
         <header class="topnav" id="topnav">
           <a class="brand" href="#/">Arithmetic<span>Game</span></a>
-          <nav class="topnav-links">
-            <a href="#/" data-nav="setup" classList={{ "is-active": view() === "setup" }}>Test</a>
+          <nav class="topnav-links" aria-label="Main navigation">
+            <a href="#/" data-nav="setup" classList={{ "is-active": view() === "setup" }}
+              aria-current={view() === "setup" ? "page" : undefined}>Test</a>
             <a
               href="#/leaderboard"
               data-nav="leaderboard"

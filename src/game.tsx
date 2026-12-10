@@ -19,12 +19,12 @@ export function Game() {
 
         <section class="card game-card">
           <div class="game-row" id="game-active" hidden={round.finished}>
-            <span class="problem" id="game-problem">{round.problem}</span>
-            <span class="eq">=</span>
+            <span class="question"><span class="problem" id="game-problem">{round.problem}</span>{' '}<span class="eq">=</span></span>
             <input
               class="answer"
               id="game-answer" aria-label="Answer" disabled={round.finished}
               autocomplete="off"
+              autocapitalize="off"
               spellcheck={false}
               inputmode="numeric"
             />
